@@ -105,6 +105,73 @@ describe("tracker rules", () => {
     expect(log?.minutes).toBe(15);
   });
 
+  it("restores original planned minutes for pinned tasks carried to the next day when finished early", () => {
+    // User pins a 45-minute task for today (2026-10-18)
+    const t = makeTask("Luyện đề Hóa", "pomodoro", 45, "2026-10-18", { pinned: true });
+    let d = { ...defaultData(), tasks: [t] };
+
+    // User finishes early in 30 minutes
+    const res = completeTask(d, t.id, new Date(2026, 9, 18, 10, 30), Math.random, 1, 30);
+    expect(res.rewarded).toBe(true);
+    expect(res.data.dailyStats["2026-10-18"]?.focusMin).toBe(30);
+
+    const completedToday = res.data.tasks.find((x) => x.id === t.id);
+    expect(completedToday?.completed).toBe(true);
+    expect(completedToday?.minutes).toBe(30);
+    expect(completedToday?.plannedMinutes).toBe(45);
+
+    // Day rolls over to 2026-10-19: ensureDailyPins runs
+    const nextDay = ensureDailyPins(res.data, "2026-10-19");
+    const carriedTask = nextDay.tasks.find((x) => x.title === "Luyện đề Hóa");
+    expect(carriedTask).toBeDefined();
+    expect(carriedTask?.date).toBe("2026-10-19");
+    expect(carriedTask?.completed).toBe(false);
+    // Crucial: minutes MUST be restored to planned 45m, countdown reset to 45 * 60s
+    expect(carriedTask?.minutes).toBe(45);
+    expect(carriedTask?.remainingSeconds).toBe(45 * 60);
+    expect(carriedTask?.plannedMinutes).toBeUndefined();
+  });
+
+  it("heals existing uncompleted tasks with plannedMinutes on migrate and ensureDailyPins", () => {
+    const raw = {
+      tasks: [
+        {
+          id: "t_pinned",
+          title: "Toán hình",
+          kind: "pomodoro",
+          minutes: 30,
+          plannedMinutes: 45,
+          completed: false,
+          pinned: true,
+          date: "2026-10-19",
+        },
+      ],
+    };
+
+    const migrated = migrate(raw);
+    const task = migrated.tasks[0];
+    expect(task?.minutes).toBe(45);
+    expect(task?.remainingSeconds).toBe(45 * 60);
+    expect(task?.plannedMinutes).toBeUndefined();
+
+    // Also verify ensureDailyPins on today restores uncompleted tasks with plannedMinutes
+    let d = {
+      ...defaultData(),
+      tasks: [
+        {
+          ...makeTask("Vật lý", "pomodoro", 20, "2026-10-19", { pinned: true }),
+          plannedMinutes: 50,
+          completed: false,
+        },
+      ],
+    };
+    d = ensureDailyPins(d, "2026-10-19");
+    const healed = d.tasks[0];
+    expect(healed?.minutes).toBe(50);
+    expect(healed?.remainingSeconds).toBe(50 * 60);
+    expect(healed?.plannedMinutes).toBeUndefined();
+  });
+
   it("levels up when XP bar is full", () => {
     const r = addXp(defaultData().game, 120);
     expect(r.game.level).toBe(2);

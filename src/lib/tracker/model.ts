@@ -192,7 +192,7 @@ export interface Task {
   title: string;
   kind: TaskKind;
   minutes: number; // 0 = no timer
-  plannedMinutes?: number; // original planned minutes if finished early
+  plannedMinutes?: number | undefined; // original planned minutes if finished early
   remainingSeconds: number;
   date: string; // YYYY-MM-DD
   completed: boolean;
@@ -301,7 +301,7 @@ export interface ExtraScheduleItem {
   title: string;
   time: string | null; // "HH:MM" or null for all-day
   minutes: number; // 0 = no timer
-  plannedMinutes?: number; // original planned minutes if finished early
+  plannedMinutes?: number | undefined; // original planned minutes if finished early
   createdAt: string;
 }
 
@@ -710,18 +710,27 @@ export function migrate(raw: unknown): AppData {
   const oldGame = obj(r.game ?? r.gameState);
 
   const tasks: Task[] = (Array.isArray(r.tasks) ? r.tasks : []).map((t) => {
-    const minutes = num(t.minutes ?? t.customMinutes, 25);
+    const rawMinutes = num(t.minutes ?? t.customMinutes, 25);
+    const plannedMinutes =
+      typeof t.plannedMinutes === "number" && t.plannedMinutes > 0
+        ? t.plannedMinutes
+        : undefined;
+    const isCompleted = !!t.completed;
+    // For uncompleted tasks, their operational duration must be their planned duration
+    const minutes = !isCompleted && plannedMinutes ? plannedMinutes : rawMinutes;
+    const { plannedMinutes: _rawPm, ...restT } = t;
     return {
-      ...t,
+      ...restT,
       id: typeof t.id === "string" ? t.id : uid("task"),
       title: String(t.title ?? "Nhiệm vụ"),
       kind: KINDS.includes(t.kind) ? t.kind : "custom",
       minutes,
       remainingSeconds: num(t.remainingSeconds, minutes * 60),
       date: typeof t.date === "string" ? t.date : dateStr(),
-      completed: !!t.completed,
+      completed: isCompleted,
       completedAt: t.completedAt ?? null,
-      rewardClaimed: t.rewardClaimed ?? !!t.completed,
+      rewardClaimed: t.rewardClaimed ?? isCompleted,
+      ...(isCompleted && plannedMinutes ? { plannedMinutes } : {}),
       emoji: normalizeTemplateEmoji(t.emoji),
       priority: ["p1", "p2", "p3", "p4"].includes(String(t.priority))
         ? (t.priority as PriorityLevel)
@@ -1447,7 +1456,10 @@ export function editTask(
         else delete next.timeRange;
       }
       // New duration or kind → restart the countdown; moving days drops the old timetable badge.
-      if (retimed) next.remainingSeconds = minutes * 60;
+      if (retimed) {
+        next.remainingSeconds = minutes * 60;
+        delete next.plannedMinutes;
+      }
       if (moved) {
         delete next.timeRange;
         delete next.fromSlotId;
@@ -1859,20 +1871,44 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
       ...next,
       tasks: next.tasks
         .filter((t) => !(t.pinned && t.date < today) || keep.has(t.id))
-        .map((t) =>
-          keep.has(t.id)
-            ? {
-                ...t,
-                date: today,
-                completed: false,
-                completedAt: null,
-                rewardClaimed: false,
-                remainingSeconds: t.minutes * 60,
-              }
-            : t,
-        ),
+        .map((t) => {
+          if (!keep.has(t.id)) return t;
+          const restoredMinutes = t.plannedMinutes ?? t.minutes;
+          const { plannedMinutes: _pm, ...rest } = t;
+          return {
+            ...rest,
+            date: today,
+            completed: false,
+            completedAt: null,
+            rewardClaimed: false,
+            minutes: restoredMinutes,
+            remainingSeconds: restoredMinutes * 60,
+            ...(t.subtasks ? { subtasks: t.subtasks.map((s) => ({ ...s, completed: false })) } : {}),
+          };
+        }),
     };
   }
+
+  // Restore planned duration on any uncompleted tasks on today that have plannedMinutes
+  // (e.g. from an early finish carried over or initialized before day rollover)
+  next = {
+    ...next,
+    tasks: next.tasks.map((t) => {
+      if (!t.completed && t.plannedMinutes && t.plannedMinutes > 0) {
+        const restored = t.plannedMinutes;
+        const { plannedMinutes: _pm, ...rest } = t;
+        return {
+          ...rest,
+          minutes: restored,
+          remainingSeconds:
+            t.remainingSeconds === t.minutes * 60 || !t.remainingSeconds
+              ? restored * 60
+              : t.remainingSeconds,
+        };
+      }
+      return t;
+    }),
+  };
   const sc = checkStreak(next.streak, next.inventory, today);
   if (sc.streak !== next.streak) next = { ...next, streak: sc.streak, inventory: sc.inventory };
   // Pet's adventure diary for the previous day, once per new calendar day.
