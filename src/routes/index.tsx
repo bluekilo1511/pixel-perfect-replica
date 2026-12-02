@@ -96,7 +96,7 @@ function AppInner() {
   }, [data.settings.themeMode, data.settings.dragonTheme, data.settings.batterySaver, band]);
   if (!ready) return <Welcome />;
   return (
-    <main className="mx-auto flex h-screen w-full max-w-[1720px] flex-col overflow-hidden p-2 sm:p-3">
+    <main className="flex h-screen w-screen flex-col overflow-hidden p-0 m-0 bg-background text-foreground">
       <BackupReminder />
       <QuickAdd />
       <TaskReminders />

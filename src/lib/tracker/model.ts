@@ -92,6 +92,8 @@ import {
 } from "./templates";
 import { normalizeFlashcards, type Flashcard } from "./flashcards";
 import { normalizeMindmaps, type Mindmap } from "./mindmap";
+import { normalizeWorkouts, type WorkoutEntry } from "./workout";
+import { normalizeMeditations, type MeditationEntry } from "./meditation";
 import {
   defaultStudyRewards,
   normalizeStudyHistory,
@@ -404,6 +406,8 @@ export interface AppData {
   ownerName?: string; // display name in the header, editable
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
+  workouts?: WorkoutEntry[];
+  meditations?: MeditationEntry[];
   [extra: string]: unknown;
 }
 
@@ -545,6 +549,8 @@ export function defaultData(): AppData {
     extraLog: [],
     specialDays: [...DEFAULT_SPECIAL_DAYS],
     shootingStar: defaultShootingStar(),
+    workouts: [],
+    meditations: [],
   };
 }
 
@@ -963,6 +969,8 @@ export function migrate(raw: unknown): AppData {
     weekGoals: normalizeWeekGoals(r.weekGoals),
     journal: normalizeJournal(r.journal),
     petLog: normalizePetLog(r.petLog),
+    workouts: normalizeWorkouts(r.workouts),
+    meditations: normalizeMeditations(r.meditations),
     ...(typeof r.lastPetReview === "string" ? { lastPetReview: r.lastPetReview } : {}),
     ...(typeof r.ownerName === "string" && r.ownerName.trim()
       ? { ownerName: r.ownerName.trim().slice(0, 30) }
@@ -2562,5 +2570,98 @@ export function setTaskNotes(data: AppData, taskId: string, notes: string): AppD
       else delete next.notes;
       return next;
     }),
+  };
+}
+
+
+export function logWorkout(
+  data: AppData,
+  input: Omit<WorkoutEntry, "id" | "completedAt" | "xpEarned">,
+): { data: AppData; xpEarned: number } {
+  const xpEarned = Math.max(15, Math.min(120, Math.round(input.minutes * 2)));
+  const coinEarned = Math.max(2, Math.min(20, Math.round(input.minutes / 5)));
+  const newEntry: WorkoutEntry = {
+    ...input,
+    id: uid("wkt"),
+    completedAt: new Date().toISOString(),
+    xpEarned,
+  };
+  const nextWorkouts = [newEntry, ...(data.workouts ?? [])].slice(0, 500);
+
+  let nextGame = {
+    ...data.game,
+    catCoins: data.game.catCoins + coinEarned,
+  };
+  const xpRes = addXp(nextGame, xpEarned);
+  nextGame = xpRes.game;
+
+  const petRes = grantPetXp(data.petState, Math.round(xpEarned * 0.8));
+  const sc = checkStreak(data.streak, data.inventory, input.date);
+  const nextDailyStats = bumpStats(data.dailyStats, input.date, {
+    focusMin: (data.dailyStats[input.date]?.focusMin ?? 0) + input.minutes,
+    tasks: (data.dailyStats[input.date]?.tasks ?? 0) + 1,
+  });
+
+  const next: AppData = {
+    ...data,
+    workouts: nextWorkouts,
+    game: nextGame,
+    petState: petRes.pet,
+    streak: sc.streak,
+    inventory: sc.inventory,
+    dailyStats: nextDailyStats,
+  };
+
+  return { data: next, xpEarned };
+}
+
+export function deleteWorkout(data: AppData, id: string): AppData {
+  return {
+    ...data,
+    workouts: (data.workouts ?? []).filter((w) => w.id !== id),
+  };
+}
+
+export function logMeditation(
+  data: AppData,
+  input: Omit<MeditationEntry, "id" | "completedAt" | "xpEarned">,
+): { data: AppData; xpEarned: number } {
+  const xpEarned = Math.max(10, Math.min(100, Math.round(input.minutes * 2)));
+  const newEntry: MeditationEntry = {
+    ...input,
+    id: uid("med"),
+    completedAt: new Date().toISOString(),
+    xpEarned,
+  };
+  const nextMeditations = [newEntry, ...(data.meditations ?? [])].slice(0, 500);
+
+  const xpRes = addXp(data.game, xpEarned);
+  const nextGame = xpRes.game;
+
+  const bumpedPet = bumpPet(data.petState, 0, 10);
+  const petRes = grantPetXp(bumpedPet, Math.round(xpEarned * 0.8));
+  const sc = checkStreak(data.streak, data.inventory, input.date);
+  const nextDailyStats = bumpStats(data.dailyStats, input.date, {
+    focusMin: (data.dailyStats[input.date]?.focusMin ?? 0) + input.minutes,
+    tasks: (data.dailyStats[input.date]?.tasks ?? 0) + 1,
+  });
+
+  const next: AppData = {
+    ...data,
+    meditations: nextMeditations,
+    game: nextGame,
+    petState: petRes.pet,
+    streak: sc.streak,
+    inventory: sc.inventory,
+    dailyStats: nextDailyStats,
+  };
+
+  return { data: next, xpEarned };
+}
+
+export function deleteMeditation(data: AppData, id: string): AppData {
+  return {
+    ...data,
+    meditations: (data.meditations ?? []).filter((m) => m.id !== id),
   };
 }

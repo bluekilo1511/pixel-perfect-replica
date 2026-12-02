@@ -36,11 +36,19 @@ import { MonthlyReportCard } from "./MonthlyReport";
 import { FocusJournalCard } from "./FocusJournal";
 import { FriendViewCard } from "./FriendView";
 import { Button } from "@/components/ui/button";
+import { FitnessTab } from "./FitnessTab";
+import { MeditationTab } from "./MeditationTab";
+import { ChoresTab } from "./ChoresTab";
+import { StudyHub } from "./StudyHub";
 
 type TodayViewMode = "list" | "eisenhower" | "timeline";
 
 const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string }> = {
   today: { title: "Hôm nay", icon: "☀️" },
+  study_hub: { title: "Trung tâm Học tập", icon: "📚" },
+  fitness: { title: "Tập thể dục & Rèn luyện", icon: "💪" },
+  meditation: { title: "Thiền & Tĩnh tâm", icon: "🧘" },
+  chores: { title: "Việc vặt & Đời sống", icon: "🧹" },
   eisenhower: { title: "Ma trận Eisenhower", icon: "🧭" },
   timeline: { title: "Timeline 24h", icon: "⏳" },
   week: { title: "Thời khóa biểu & Lịch trình", icon: "📅" },
@@ -70,6 +78,10 @@ export function WorkspaceLayout() {
       if (
         [
           "today",
+          "study_hub",
+          "fitness",
+          "meditation",
+          "chores",
           "eisenhower",
           "timeline",
           "week",
@@ -105,7 +117,7 @@ export function WorkspaceLayout() {
   const formattedToday = formatDateVN(todayStr);
 
   return (
-    <div className="flex h-full w-full overflow-hidden rounded-2xl border border-border/80 bg-background/90 shadow-2xl backdrop-blur-xl">
+    <div className="flex h-full w-full overflow-hidden bg-background">
       {/* 1. Left Sidebar Pane */}
       <WorkspaceSidebar
         currentTab={currentTab}
@@ -340,14 +352,21 @@ export function WorkspaceLayout() {
             </div>
           )}
 
-          {currentTab === "grades" && (
-            <div className="space-y-5">
-              <GradeBookCard />
-              <SubjectChartCard />
-            </div>
-          )}
+          {currentTab === "study_hub" && <StudyHub />}
 
-          {currentTab === "study" && <StudyTab />}
+          {currentTab === "fitness" && <FitnessTab />}
+
+          {currentTab === "meditation" && <MeditationTab />}
+
+          {currentTab === "chores" && <ChoresTab />}
+
+          {currentTab === "grades" && <StudyHub initialSubTab="grades" />}
+
+          {currentTab === "week" && <StudyHub initialSubTab="schedule" />}
+
+          {currentTab === "exams" && <StudyHub initialSubTab="schedule" />}
+
+          {currentTab === "study" && <StudyHub initialSubTab="library" />}
 
           {currentTab === "shop" && (
             <div className="space-y-5">

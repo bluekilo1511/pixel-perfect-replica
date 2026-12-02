@@ -7,6 +7,7 @@ import {
   completePomodoroSession,
   completeTask,
   adjustCompletedTaskMinutes,
+  type AppData,
   defaultData,
   editTask,
   ensureDailyPins,
@@ -155,15 +156,12 @@ describe("tracker rules", () => {
     expect(task?.plannedMinutes).toBeUndefined();
 
     // Also verify ensureDailyPins on today restores uncompleted tasks with plannedMinutes
-    let d = {
+    const taskBase = makeTask("Vật lý", "pomodoro", 20, "2026-10-19", { pinned: true });
+    taskBase.plannedMinutes = 50;
+    taskBase.completed = false;
+    let d: AppData = {
       ...defaultData(),
-      tasks: [
-        {
-          ...makeTask("Vật lý", "pomodoro", 20, "2026-10-19", { pinned: true }),
-          plannedMinutes: 50,
-          completed: false,
-        },
-      ],
+      tasks: [taskBase],
     };
     d = ensureDailyPins(d, "2026-10-19");
     const healed = d.tasks[0];

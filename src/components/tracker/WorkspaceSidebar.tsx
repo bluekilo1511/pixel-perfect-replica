@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 
 export type WorkspaceTab =
   | "today"
+  | "study_hub"
+  | "fitness"
+  | "meditation"
+  | "chores"
   | "eisenhower"
   | "timeline"
   | "week"
@@ -47,7 +51,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
 
   const GROUPS: { title: string; items: NavItem[] }[] = [
     {
-      title: "Nhiệm vụ & Tiến độ",
+      title: "Tổng quan & Đời sống",
       items: [
         {
           id: "today",
@@ -55,24 +59,35 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
           icon: "☀️",
           badge: pendingCount > 0 ? pendingCount : undefined,
         },
+        {
+          id: "study_hub",
+          label: "Học tập",
+          icon: "📚",
+        },
+        {
+          id: "fitness",
+          label: "Tập thể dục",
+          icon: "💪",
+        },
+        {
+          id: "meditation",
+          label: "Thiền & Tĩnh tâm",
+          icon: "🧘",
+        },
+        {
+          id: "chores",
+          label: "Việc vặt",
+          icon: "🧹",
+        },
       ],
     },
     {
-      title: "Học tập & Lịch trình",
-      items: [
-        { id: "week", label: "Thời khóa biểu & Lịch", icon: "📅" },
-        { id: "exams", label: "Kỳ thi & Mục tiêu", icon: "🎯" },
-        { id: "grades", label: "Môn học & Bảng điểm", icon: "📚" },
-        { id: "study", label: "Thư viện (Thẻ / Sơ đồ)", icon: "🎓" },
-      ],
-    },
-    {
-      title: "Tiện ích & Thống kê",
+      title: "Vương quốc & Tiện ích",
       items: [
         { id: "shop", label: "Cửa hàng & Vòng quay", icon: "🛍️" },
         { id: "stats", label: "Thống kê & Giờ vàng", icon: "📊" },
         { id: "chronicle", label: "Nhật ký & Báo cáo", icon: "📖" },
-        { id: "settings", label: "Cài đặt", icon: "⚙️" },
+        { id: "settings", label: "Cài đặt & Dữ liệu", icon: "⚙️" },
       ],
     },
   ];
