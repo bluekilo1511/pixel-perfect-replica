@@ -49,3 +49,18 @@ describe("Life OS Modules", () => {
     expect(screen.getByText(/Sổ điểm & Môn/i)).toBeDefined();
   });
 });
+
+describe("StudyHub interactive features", () => {
+  it("renders subtabs and study task form correctly", () => {
+    render(
+      <TrackerProvider>
+        <StudyHub initialSubTab="tasks" />
+      </TrackerProvider>
+    );
+    expect(screen.getByText(/Nhiệm vụ học & Bấm giờ/i)).toBeDefined();
+    expect(screen.getByText(/Sổ điểm & Môn/i)).toBeDefined();
+    expect(screen.getByText(/Thời khóa biểu & Thi/i)).toBeDefined();
+    expect(screen.getByText(/Thư viện & Mindmap/i)).toBeDefined();
+    expect(screen.getByText(/Thêm bài tập \/ Tiết ôn tập/i)).toBeDefined();
+  });
+});

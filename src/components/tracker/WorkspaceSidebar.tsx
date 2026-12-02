@@ -1,9 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTracker } from "@/lib/tracker/store";
 import { dateStr, xpForLevel } from "@/lib/tracker/model";
 import { compressImage } from "@/lib/tracker/image";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 export type WorkspaceTab =
   | "today"
@@ -34,6 +34,7 @@ interface NavItem {
   label: string;
   icon: string;
   badge?: number | string | undefined;
+  subItems?: { id: WorkspaceTab; label: string; icon: string }[];
 }
 
 export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleCollapsed }: Props) {
@@ -49,6 +50,8 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
   const neededXp = xpForLevel(level);
   const xpPercent = Math.min(100, Math.round((data.game.xp / neededXp) * 100));
 
+  const [studyMenuOpen, setStudyMenuOpen] = useState(true);
+
   const GROUPS: { title: string; items: NavItem[] }[] = [
     {
       title: "Tổng quan & Đời sống",
@@ -63,6 +66,12 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
           id: "study_hub",
           label: "Học tập",
           icon: "📚",
+          subItems: [
+            { id: "study_hub", label: "Nhiệm vụ & Bấm giờ", icon: "📝" },
+            { id: "grades", label: "Sổ điểm & Môn", icon: "📊" },
+            { id: "week", label: "Thời khóa biểu & Thi", icon: "📅" },
+            { id: "study", label: "Thư viện & Sơ đồ", icon: "🎓" },
+          ],
         },
         {
           id: "fitness",
@@ -91,6 +100,9 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
       ],
     },
   ];
+
+  const isStudyTabActive = (tab: WorkspaceTab) =>
+    ["study_hub", "grades", "week", "exams", "study"].includes(tab);
 
   return (
     <aside
@@ -220,42 +232,101 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
               </p>
             )}
             {group.items.map((item) => {
-              const active = currentTab === item.id;
+              const isStudy = item.id === "study_hub";
+              const active = isStudy
+                ? isStudyTabActive(currentTab)
+                : currentTab === item.id;
+
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onTabChange(item.id)}
-                  title={item.label}
-                  className={`flex w-full items-center ${
-                    collapsed ? "justify-center px-0 py-2.5" : "gap-2.5 px-2.5 py-2"
-                  } rounded-xl text-xs font-medium transition ${
-                    active
-                      ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                      : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
-                  }`}
-                >
-                  <div className="relative flex items-center justify-center">
-                    <span className="text-base shrink-0">{item.icon}</span>
-                    {collapsed && item.badge !== undefined && (
-                      <span className="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-1 ring-card">
+                <div key={item.id} className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isStudy && !collapsed) {
+                        setStudyMenuOpen(!studyMenuOpen);
+                      }
+                      onTabChange(item.id);
+                    }}
+                    title={item.label}
+                    className={`flex w-full items-center ${
+                      collapsed ? "justify-center px-0 py-2.5" : "gap-2.5 px-2.5 py-2"
+                    } rounded-xl text-xs font-medium transition ${
+                      active
+                        ? "bg-primary text-primary-foreground font-semibold shadow-sm"
+                        : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
+                    }`}
+                  >
+                    <div className="relative flex items-center justify-center">
+                      <span className="text-base shrink-0">{item.icon}</span>
+                      {collapsed && item.badge !== undefined && (
+                        <span className="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-1 ring-card">
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                    {!collapsed && (
+                      <span className="truncate flex-1 text-left font-semibold">
+                        {item.label}
+                      </span>
+                    )}
+
+                    {!collapsed && item.subItems && (
+                      <span
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setStudyMenuOpen(!studyMenuOpen);
+                        }}
+                        className="p-0.5 text-xs opacity-75 hover:opacity-100"
+                      >
+                        {studyMenuOpen ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+                    )}
+
+                    {!collapsed && item.badge !== undefined && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                          active
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
-                  </div>
-                  {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
-                  {!collapsed && item.badge !== undefined && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                        active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+                  </button>
+
+                  {/* Sub-items for Study Hub */}
+                  {!collapsed && isStudy && studyMenuOpen && item.subItems && (
+                    <div className="ml-4 pl-2 border-l border-border/60 space-y-0.5 pt-0.5 pb-1">
+                      {item.subItems.map((sub) => {
+                        const isSubActive =
+                          sub.id === "study_hub"
+                            ? currentTab === "study_hub"
+                            : currentTab === sub.id;
+
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => onTabChange(sub.id)}
+                            className={`flex w-full items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition ${
+                              isSubActive
+                                ? "bg-primary/15 text-primary font-bold"
+                                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                            }`}
+                          >
+                            <span className="text-xs shrink-0">{sub.icon}</span>
+                            <span className="truncate">{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>

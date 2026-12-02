@@ -294,71 +294,7 @@ export function WorkspaceLayout() {
             <TimelineView onSelectTask={setSelectedTaskId} selectedTaskId={selectedTaskId} />
           )}
 
-          {currentTab === "week" && (
-            <div className="space-y-4">
-              {/* Tab selector for School vs Personal */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
-                <button
-                  type="button"
-                  onClick={() => setWeekView("school")}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    weekView === "school"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span>🏫 Thời khóa biểu trường (Lớp học)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWeekView("personal")}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    weekView === "personal"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span>🗓️ Lịch cá nhân & Sinh hoạt (Ngoài giờ)</span>
-                </button>
-              </div>
-
-              {weekView === "school" ? (
-                <div className="space-y-5">
-                  <div className="grid gap-4 grid-cols-1 xl:grid-cols-2">
-                    <NextSlotCard />
-                    <TomorrowPrepCard />
-                  </div>
-                  <Timetable />
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  <ExtraScheduleCard />
-                  <PersonalScheduleCard />
-                </div>
-              )}
-            </div>
-          )}
-
-          {currentTab === "exams" && (
-            <div className="grid gap-5 grid-cols-1 xl:grid-cols-2">
-              <div className="space-y-5">
-                <ExamCard />
-                <SpecialDaysCard />
-              </div>
-              <div className="space-y-5">
-                <WeeklyGoalCard />
-                <WeekGoalsCard />
-              </div>
-            </div>
-          )}
-
-          {currentTab === "study_hub" && <StudyHub />}
-
-          {currentTab === "fitness" && <FitnessTab />}
-
-          {currentTab === "meditation" && <MeditationTab />}
-
-          {currentTab === "chores" && <ChoresTab />}
+          {currentTab === "study_hub" && <StudyHub initialSubTab="tasks" />}
 
           {currentTab === "grades" && <StudyHub initialSubTab="grades" />}
 
@@ -367,6 +303,12 @@ export function WorkspaceLayout() {
           {currentTab === "exams" && <StudyHub initialSubTab="schedule" />}
 
           {currentTab === "study" && <StudyHub initialSubTab="library" />}
+
+          {currentTab === "fitness" && <FitnessTab />}
+
+          {currentTab === "meditation" && <MeditationTab />}
+
+          {currentTab === "chores" && <ChoresTab />}
 
           {currentTab === "shop" && (
             <div className="space-y-5">
