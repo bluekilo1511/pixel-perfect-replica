@@ -4,7 +4,6 @@ import {
   WORKOUT_PRESETS,
   calculateWorkoutStats,
   type WorkoutCategory,
-  type WorkoutEntry,
 } from "@/lib/tracker/workout";
 import { logWorkout, deleteWorkout, dateStr } from "@/lib/tracker/model";
 import {
@@ -15,10 +14,10 @@ import {
   Square,
   Plus,
   Trash2,
-  Trophy,
   Activity,
   Sparkles,
   CheckCircle2,
+  CalendarCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,12 +26,12 @@ export const FitnessTab: React.FC = () => {
   const workouts = data.workouts ?? [];
   const stats = calculateWorkoutStats(workouts);
 
-  // Form State
+  // Form State - chỉ tính thời gian tập thực tế (minutes), không nhân hiệp hay reps
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<WorkoutCategory>("calisthenics");
   const [minutes, setMinutes] = useState(15);
-  const [sets, setSets] = useState(3);
-  const [reps, setReps] = useState(15);
+  const [sets, setSets] = useState<string>("");
+  const [reps, setReps] = useState<string>("");
   const [weightKg, setWeightKg] = useState<string>("");
   const [notes, setNotes] = useState("");
 
@@ -56,8 +55,6 @@ export const FitnessTab: React.FC = () => {
     setTitle(preset.title);
     setCategory(preset.category);
     setMinutes(preset.defaultMinutes);
-    if (preset.defaultSets) setSets(preset.defaultSets);
-    if (preset.defaultReps) setReps(preset.defaultReps);
   };
 
   const handleLogWorkout = (e?: React.FormEvent) => {
@@ -68,7 +65,12 @@ export const FitnessTab: React.FC = () => {
       return;
     }
 
-    const durationMin = Math.max(1, minutes);
+    // Chỉ tính đúng số phút tập thực tế, không nhân theo hiệp hay reps
+    const durationMin = Math.max(1, Math.round(Number(minutes) || 1));
+    const parsedSets = sets.trim() && !Number.isNaN(Number(sets)) && Number(sets) > 0 ? Number(sets) : undefined;
+    const parsedReps = reps.trim() && !Number.isNaN(Number(reps)) && Number(reps) > 0 ? Number(reps) : undefined;
+    const parsedWeight = weightKg.trim() && !Number.isNaN(Number(weightKg)) && Number(weightKg) > 0 ? Number(weightKg) : undefined;
+
     let earnedXp = 0;
 
     update((prev) => {
@@ -76,9 +78,9 @@ export const FitnessTab: React.FC = () => {
         title: finalTitle,
         category,
         minutes: durationMin,
-        sets: sets > 0 ? sets : undefined,
-        reps: reps > 0 ? reps : undefined,
-        weightKg: weightKg && !Number.isNaN(Number(weightKg)) ? Number(weightKg) : undefined,
+        sets: parsedSets,
+        reps: parsedReps,
+        weightKg: parsedWeight,
         date: dateStr(),
         notes: notes.trim() || undefined,
       });
@@ -86,11 +88,11 @@ export const FitnessTab: React.FC = () => {
       return res.data;
     });
 
-    toast.success(`Đã lưu bài tập: ${finalTitle}!`, {
+    toast.success(`Đã lưu bài tập: ${finalTitle} (${durationMin} phút)!`, {
       description: `+${earnedXp} XP rèn luyện & duy trì chuỗi sức khỏe! 🐾`,
     });
 
-    // Reset some fields
+    // Reset input
     setNotes("");
     if (isTimerRunning) {
       setIsTimerRunning(false);
@@ -106,7 +108,7 @@ export const FitnessTab: React.FC = () => {
     const elapsedMinutes = Math.max(1, Math.round(timerSeconds / 60));
     setMinutes(elapsedMinutes);
     setIsTimerRunning(false);
-    toast.info(`Đã đếm được ${elapsedMinutes} phút tập! Kiểm tra lại thông tin và bấm Lưu bài tập.`);
+    toast.info(`Đã đếm được ${elapsedMinutes} phút tập thực tế! Kiểm tra lại thông tin và bấm Lưu bài tập.`);
   };
 
   const handleDelete = (id: string, name: string) => {
@@ -134,7 +136,7 @@ export const FitnessTab: React.FC = () => {
             Khu Rèn Luyện Thể Lực & Sức Khỏe
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Mỗi hiệp tập đều tăng cường thể lực, duy trì chuỗi hoạt động và cộng điểm XP cho Bé Cưng!
+            Tính đúng thời gian tập luyện thực tế (không nhân theo hiệp/rep), giúp duy trì thể lực và nhận thưởng XP cho Bé Cưng!
           </p>
         </div>
 
@@ -142,11 +144,11 @@ export const FitnessTab: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-primary/20 bg-primary/5 text-primary text-xs font-semibold">
             <Flame className="w-4 h-4 text-orange-500 fill-orange-500" />
-            <span>Hôm nay: {stats.todayMinutes} phút</span>
+            <span>Hôm nay: {stats.todayMinutes} phút tập</span>
           </div>
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-            <Trophy className="w-4 h-4" />
-            <span>{stats.todayReps} reps hôm nay</span>
+            <Activity className="w-4 h-4" />
+            <span>{stats.todayWorkoutsCount ?? stats.todayMinutes > 0 ? "Đã tập hôm nay" : "Chưa tập"}</span>
           </div>
         </div>
       </div>
@@ -161,36 +163,40 @@ export const FitnessTab: React.FC = () => {
           <div className="text-2xl font-bold tracking-tight text-foreground">
             {stats.totalMinutes} <span className="text-sm font-normal text-muted-foreground">phút</span>
           </div>
-        </div>
-
-        <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
-            <Activity className="w-4 h-4 text-emerald-500" />
-            Tổng số lần (Reps)
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalReps.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">reps</span>
-          </div>
+          <p className="text-[11px] text-muted-foreground/80 mt-1">Chỉ tính phút thực tế</p>
         </div>
 
         <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
             <Dumbbell className="w-4 h-4 text-indigo-500" />
-            Tổng số bài / buổi
+            Tổng số buổi tập
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
             {stats.totalSessions} <span className="text-sm font-normal text-muted-foreground">buổi</span>
           </div>
+          <p className="text-[11px] text-muted-foreground/80 mt-1">Đã lưu trong lịch sử</p>
         </div>
 
         <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
             <Flame className="w-4 h-4 text-orange-500" />
-            Ngày rèn luyện tích cực
+            Thời gian hôm nay
+          </div>
+          <div className="text-2xl font-bold tracking-tight text-foreground">
+            {stats.todayMinutes} <span className="text-sm font-normal text-muted-foreground">phút</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground/80 mt-1">Cộng dồn trong ngày</p>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
+            <CalendarCheck className="w-4 h-4 text-emerald-500" />
+            Ngày rèn luyện
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
             {stats.activeDays} <span className="text-sm font-normal text-muted-foreground">ngày</span>
           </div>
+          <p className="text-[11px] text-muted-foreground/80 mt-1">Duy trì thói quen</p>
         </div>
       </div>
 
@@ -216,7 +222,7 @@ export const FitnessTab: React.FC = () => {
                       : "border-border/70 hover:border-primary/40 bg-background/80 hover:bg-accent text-foreground"
                   }`}
                 >
-                  {p.title}
+                  {p.title} ({p.defaultMinutes}p)
                 </button>
               ))}
             </div>
@@ -261,67 +267,76 @@ export const FitnessTab: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Thời gian (phút)</label>
+            {/* Time & Optional Sets/Reps */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                  <span>Thời gian tập thực tế (phút) *</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">Chỉ tính đúng số phút này</span>
+                </label>
                 <input
                   type="number"
                   min="1"
                   max="300"
                   value={minutes}
                   onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="w-full px-3 py-2 rounded-xl border-2 border-primary/40 bg-background text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/60"
+                  required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Số hiệp (Sets)</label>
+                <label className="text-xs font-semibold text-muted-foreground">Số hiệp (tùy chọn)</label>
                 <input
                   type="number"
                   min="0"
                   max="50"
+                  placeholder="Ví dụ: 3"
                   value={sets}
-                  onChange={(e) => setSets(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={(e) => setSets(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Reps / hiệp</label>
+                <label className="text-xs font-semibold text-muted-foreground">Reps/hiệp (tùy chọn)</label>
                 <input
                   type="number"
                   min="0"
                   max="1000"
+                  placeholder="Ví dụ: 12"
                   value={reps}
-                  onChange={(e) => setReps(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Tạ (kg - tùy chọn)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="500"
-                  placeholder="0"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(e.target.value)}
+                  onChange={(e) => setReps(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Ghi chú thêm</label>
-              <input
-                type="text"
-                placeholder="Cảm giác cơ bắp, mức tạ tăng thêm, ghi chú..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted-foreground">Mức tạ (kg - tùy chọn)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="500"
+                  placeholder="0 (nếu dùng tạ)"
+                  value={weightKg}
+                  onChange={(e) => setWeightKg(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted-foreground">Ghi chú thêm (tùy chọn)</label>
+                <input
+                  type="text"
+                  placeholder="Cảm giác cơ bắp, mức tạ tăng thêm..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
             </div>
 
             <div className="pt-2 flex justify-end">
@@ -330,7 +345,7 @@ export const FitnessTab: React.FC = () => {
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Lưu bài tập & Nhận XP
+                Lưu bài tập ({minutes} phút) & Nhận XP
               </button>
             </div>
           </form>
@@ -342,7 +357,7 @@ export const FitnessTab: React.FC = () => {
           <div className="rounded-2xl border border-border/60 bg-gradient-to-br from-card to-card/60 p-5 shadow-sm text-center">
             <h3 className="text-sm font-semibold text-muted-foreground flex items-center justify-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
-              Đồng hồ bấm giờ tập luyện
+              Đồng hồ bấm giờ tập luyện thực tế
             </h3>
 
             <div className="my-6">
@@ -350,7 +365,7 @@ export const FitnessTab: React.FC = () => {
                 {formatTimer(timerSeconds)}
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                {isTimerRunning ? "Đang đếm giờ rèn luyện... Cố lên!" : "Bấm Bắt đầu khi vào hiệp tập"}
+                {isTimerRunning ? "Đang đếm giờ rèn luyện... Cố lên!" : "Bấm Bắt đầu khi vào hiệp tập để lấy đúng số phút"}
               </p>
             </div>
 
@@ -362,7 +377,7 @@ export const FitnessTab: React.FC = () => {
                   className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow transition-all flex items-center gap-2"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  Bắt đầu tập
+                  Bắt đầu bấm giờ
                 </button>
               ) : (
                 <>
@@ -379,7 +394,7 @@ export const FitnessTab: React.FC = () => {
                     className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow transition-all flex items-center gap-2"
                   >
                     <Square className="w-4 h-4 fill-current" />
-                    Hoàn thành
+                    Lấy giờ tập
                   </button>
                 </>
               )}
@@ -393,7 +408,7 @@ export const FitnessTab: React.FC = () => {
             </div>
             <div className="text-xs leading-relaxed text-foreground">
               <span className="font-bold text-primary block text-sm">Lời nhắc từ Bé Cưng</span>
-              "Khỏe mạnh về thể chất giúp não bộ tiếp thu kiến thức nhanh hơn gấp bội! Tập xong nhớ uống một cốc nước nhé bạn ơi!"
+              "Tập luyện chuẩn thời gian giúp cơ thể bền bỉ mà không bị quá tải. Tập xong nhớ uống một cốc nước nhé!"
             </div>
           </div>
         </div>
@@ -438,9 +453,9 @@ export const FitnessTab: React.FC = () => {
                   </div>
                   <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
                     <span>{w.date}</span>
-                    <span>• {w.minutes} phút</span>
+                    <span className="font-medium text-foreground">• {w.minutes} phút tập</span>
                     {w.sets && w.reps && (
-                      <span>• {w.sets} hiệp × {w.reps} reps</span>
+                      <span className="text-muted-foreground/80">• ({w.sets} hiệp × {w.reps} reps)</span>
                     )}
                     {w.weightKg && <span>• Tạ {w.weightKg} kg</span>}
                     {w.notes && <span className="italic text-foreground/80">"{w.notes}"</span>}

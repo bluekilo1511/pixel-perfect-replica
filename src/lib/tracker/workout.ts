@@ -16,14 +16,14 @@ export interface WorkoutEntry {
   xpEarned: number;
 }
 
-export const WORKOUT_PRESETS: { title: string; category: WorkoutCategory; defaultMinutes: number; defaultSets?: number; defaultReps?: number }[] = [
-  { title: "Hít đất (Push-ups)", category: "calisthenics", defaultMinutes: 10, defaultSets: 4, defaultReps: 15 },
-  { title: "Squat (Gập gối)", category: "calisthenics", defaultMinutes: 10, defaultSets: 4, defaultReps: 20 },
-  { title: "Plank (Siết cơ bụng)", category: "calisthenics", defaultMinutes: 5, defaultSets: 3, defaultReps: 60 },
-  { title: "Kéo xà đơn (Pull-ups)", category: "calisthenics", defaultMinutes: 12, defaultSets: 4, defaultReps: 8 },
+export const WORKOUT_PRESETS: { title: string; category: WorkoutCategory; defaultMinutes: number }[] = [
+  { title: "Hít đất (Push-ups)", category: "calisthenics", defaultMinutes: 10 },
+  { title: "Squat (Gập gối)", category: "calisthenics", defaultMinutes: 10 },
+  { title: "Plank (Siết cơ bụng)", category: "calisthenics", defaultMinutes: 5 },
+  { title: "Kéo xà đơn (Pull-ups)", category: "calisthenics", defaultMinutes: 10 },
   { title: "Chạy bộ / Đi bộ nhanh", category: "cardio", defaultMinutes: 20 },
-  { title: "Nhảy dây (Jumping rope)", category: "cardio", defaultMinutes: 15, defaultSets: 3, defaultReps: 100 },
-  { title: "Gập bụng (Sit-ups)", category: "calisthenics", defaultMinutes: 10, defaultSets: 3, defaultReps: 25 },
+  { title: "Nhảy dây (Jumping rope)", category: "cardio", defaultMinutes: 15 },
+  { title: "Gập bụng (Sit-ups)", category: "calisthenics", defaultMinutes: 10 },
   { title: "Giãn cơ / Yoga nhẹ", category: "yoga", defaultMinutes: 15 },
 ];
 
@@ -79,6 +79,7 @@ export function calculateWorkoutStats(workouts: WorkoutEntry[]) {
     totalSessions,
     todayMinutes,
     todayReps,
+    todayWorkoutsCount: todayWorkouts.length,
     activeDays: dates.length,
   };
 }

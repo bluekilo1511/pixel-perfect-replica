@@ -2598,8 +2598,8 @@ export function logWorkout(
   const petRes = grantPetXp(data.petState, Math.round(xpEarned * 0.8));
   const sc = checkStreak(data.streak, data.inventory, input.date);
   const nextDailyStats = bumpStats(data.dailyStats, input.date, {
-    focusMin: (data.dailyStats[input.date]?.focusMin ?? 0) + input.minutes,
-    tasks: (data.dailyStats[input.date]?.tasks ?? 0) + 1,
+    focusMin: input.minutes,
+    tasks: 1,
   });
 
   const next: AppData = {
@@ -2642,8 +2642,8 @@ export function logMeditation(
   const petRes = grantPetXp(bumpedPet, Math.round(xpEarned * 0.8));
   const sc = checkStreak(data.streak, data.inventory, input.date);
   const nextDailyStats = bumpStats(data.dailyStats, input.date, {
-    focusMin: (data.dailyStats[input.date]?.focusMin ?? 0) + input.minutes,
-    tasks: (data.dailyStats[input.date]?.tasks ?? 0) + 1,
+    focusMin: input.minutes,
+    tasks: 1,
   });
 
   const next: AppData = {
