@@ -33,6 +33,16 @@ describe("dueReminders", () => {
     const due = dueReminders([a, b], today, 22 * 60, fired);
     expect(due.map((r) => r.hhmm)).toEqual(["19:00"]);
   });
+  it("respects maxLookbackMinutes to avoid stale notification storms", () => {
+    const morningTask = task({ remindAt: "08:00" });
+    const recentTask = task({ remindAt: "13:50" });
+    const fired = new Set<string>();
+    // User opens app at 14:00 (now = 14 * 60 = 840) with 15-minute lookback (825 to 840)
+    const due = dueReminders([morningTask, recentTask], today, 14 * 60, fired, 15);
+    expect(due).toHaveLength(1);
+    expect(due[0]!.hhmm).toBe("13:50");
+  });
+
 });
 
 describe("pruneFiredKeys", () => {

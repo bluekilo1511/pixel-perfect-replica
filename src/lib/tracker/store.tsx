@@ -194,7 +194,14 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const firstSave = useRef(true);
-  const reminded = useRef(new Set<string>());
+  const reminded = useRef<Set<string>>((() => {
+    try {
+      const raw = localStorage.getItem("blueliz_smart_slots_fired");
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  })());
 
   // Auto-save after every change.
   useEffect(() => {
@@ -587,6 +594,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       let expeditionNotice: { title: string; count: number; drops: MaterialId[] } | null = null;
       let freshAchievements: AchievementId[] = [];
       let dueSlotNotices: string[] = [];
+      let upcomingNotices: { title: string; range: string; key: string }[] = [];
 
       setData((cur) => {
         const today = dateStr();
@@ -615,24 +623,12 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
           extraNotice = ex.pushed.map((x) => x.title);
         }
 
-        // Smart Reminder: 5 minutes before each class.
+        // Smart Reminder: 5 minutes before each class (collect outside updater)
         upcomingSlots(d1, now).forEach((s) => {
           const key = `${dateStr(now)}:${s.id}`;
           if (reminded.current.has(key)) return;
           reminded.current.add(key);
-          ting();
-          toast(`🔔 5 phút nữa: ${s.title}`, {
-            description: `${s.start} - ${s.end}`,
-          });
-          try {
-            if ("Notification" in window && Notification.permission === "granted") {
-              new Notification(`🔔 5 phút nữa: ${s.title}`, {
-                body: `${s.start} - ${s.end}`,
-              });
-            }
-          } catch {
-            /* ignore */
-          }
+          upcomingNotices.push({ title: s.title, range: `${s.start} - ${s.end}`, key });
         });
 
         const expedition = resolveExpedition(d1.expedition, now);
@@ -686,6 +682,28 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
           });
         });
         ting();
+      }
+      if (upcomingNotices.length) {
+        upcomingNotices.forEach((un) => {
+          ting();
+          toast(`🔔 5 phút nữa: ${un.title}`, {
+            description: un.range,
+          });
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification(`🔔 5 phút nữa: ${un.title}`, {
+                body: un.range,
+              });
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+        try {
+          localStorage.setItem("blueliz_smart_slots_fired", JSON.stringify([...reminded.current].slice(-50)));
+        } catch {
+          /* ignore */
+        }
       }
     };
     check();
@@ -756,10 +774,18 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   }, [ready, data.settings.autoSpin]);
 
   const restore = (raw: unknown) => {
-    const probe = raw as { app?: unknown } | null;
+    const probe = raw as { app?: unknown; secretManifesto?: unknown } | null;
     if (probe && probe.app === "tpp-share") {
       toast.error("Đây là file chia sẻ chỉ để xem — không thể nạp làm dữ liệu của app.");
       return;
+    }
+    if (probe && probe.secretManifesto && typeof probe.secretManifesto === "object") {
+      try {
+        localStorage.setItem("blueliz_secret_manifesto_v1", JSON.stringify(probe.secretManifesto));
+        window.dispatchEvent(new CustomEvent("manifesto_updated", { detail: probe.secretManifesto }));
+      } catch {
+        /* ignore */
+      }
     }
     setData(ensureDailyPins(migrate(raw)));
     setReady(true);

@@ -89,4 +89,37 @@ describe("workout tracking", () => {
     expect(res.data.dailyStats["2026-12-02"]?.tasks).toBe(3);
     expect(res.data.workouts?.[0]?.minutes).toBe(15);
   });
+
+  it("synchronizes streak, defeats daily boss, and writes to sessionLog", () => {
+    const initial = defaultData();
+    initial.dailyBoss = { date: "2026-12-02", defeated: false };
+    initial.streak = {
+      count: 3,
+      best: 5,
+      lastQualifiedDate: "2026-12-01",
+      lastCheckDate: "2026-12-01",
+      today: { date: "2026-12-01", done: 3 },
+    };
+
+    const res = logWorkout(initial, {
+      title: "Chạy bộ sáng",
+      category: "cardio",
+      minutes: 25,
+      date: "2026-12-02",
+    });
+
+    // Streak records activity for today
+    expect(res.data.streak.today.date).toBe("2026-12-02");
+    expect(res.data.streak.today.done).toBe(1);
+
+    // Daily boss defeated
+    expect(res.data.dailyBoss.defeated).toBe(true);
+
+    // Mirrored to sessionLog for Focus Journal and Golden Hours
+    const lastSession = res.data.sessionLog[res.data.sessionLog.length - 1];
+    expect(lastSession?.kind).toBe("exercise");
+    expect(lastSession?.minutes).toBe(25);
+    expect(lastSession?.subject).toBe("Thể dục");
+  });
+
 });

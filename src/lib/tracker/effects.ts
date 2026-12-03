@@ -42,9 +42,20 @@ export function setChime(kind: ChimeKind) {
 function audio(): AudioContext | null {
   try {
     ctx ??= new AudioContext();
+    if (ctx && ctx.state === "suspended") {
+      void ctx.resume();
+    }
     return ctx;
   } catch {
     return null;
+  }
+}
+
+/** Ensure AudioContext is resumed upon user gesture or interaction. */
+export function ensureAudio() {
+  const c = audio();
+  if (c && c.state === "suspended") {
+    void c.resume();
   }
 }
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { normalizeMeditations, calculateMeditationStats, type MeditationEntry } from "./meditation";
+import { defaultData, logMeditation } from "./model";
 
 describe("meditation tracking", () => {
   it("normalizes raw meditation entries safely", () => {
@@ -48,4 +49,33 @@ describe("meditation tracking", () => {
     expect(stats.totalMinutes).toBe(20);
     expect(stats.totalSessions).toBe(2);
   });
+
+  it("synchronizes streak, defeats daily boss, and writes to sessionLog", () => {
+    const initial = defaultData();
+    initial.dailyBoss = { date: "2026-12-02", defeated: false };
+    initial.streak = {
+      count: 2,
+      best: 5,
+      lastQualifiedDate: "2026-12-01",
+      lastCheckDate: "2026-12-01",
+      today: { date: "2026-12-01", done: 3 },
+    };
+
+    const res = logMeditation(initial, {
+      technique: "breathing_478",
+      minutes: 10,
+      date: "2026-12-02",
+      reflection: "Thư giãn sâu",
+    });
+
+    expect(res.data.streak.today.date).toBe("2026-12-02");
+    expect(res.data.streak.today.done).toBe(1);
+    expect(res.data.dailyBoss.defeated).toBe(true);
+
+    const lastSession = res.data.sessionLog[res.data.sessionLog.length - 1];
+    expect(lastSession?.kind).toBe("meditation");
+    expect(lastSession?.minutes).toBe(10);
+    expect(lastSession?.subject).toBe("Thiền định");
+  });
+
 });

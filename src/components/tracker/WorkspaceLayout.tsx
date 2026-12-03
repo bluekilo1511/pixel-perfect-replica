@@ -68,7 +68,7 @@ export function WorkspaceLayout() {
   const [weekView, setWeekView] = useState<"school" | "personal">("school");
   const [chronicleView, setChronicleView] = useState<"report" | "hall" | "friend">("report");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 1024);
   const [rightPaneOpen, setRightPaneOpen] = useState(true);
 
   // Listen to ppr:goto-tab events (from Ctrl+K and keyboard shortcuts 1–7)

@@ -172,6 +172,34 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
           </div>
         </div>
 
+        {/* Reminder Time */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+              <span>⏰ Giờ thông báo nhắc nhở</span>
+            </label>
+            {task.remindAt && (
+              <button
+                type="button"
+                onClick={() => update((d) => editTask(d, task.id, { remindAt: null }) ?? d)}
+                className="text-[10px] text-destructive hover:underline"
+              >
+                Xóa giờ nhắc
+              </button>
+            )}
+          </div>
+          <input
+            type="time"
+            value={task.remindAt ?? ""}
+            onChange={(e) => {
+              const val = e.target.value.trim();
+              update((d) => editTask(d, task.id, { remindAt: val || null }) ?? d);
+            }}
+            disabled={locked}
+            className="w-full rounded-lg border border-border/80 bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-50"
+          />
+        </div>
+
         {/* Eisenhower Quadrant Selector */}
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">Ma trận Eisenhower</label>

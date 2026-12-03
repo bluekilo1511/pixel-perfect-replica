@@ -62,7 +62,7 @@ export function QuickAdd() {
           makeTask(parsed.title, kind, parsed.minutes ?? KIND_META[kind].minutes, targetDate, {
             ...(subject ? { subject } : {}),
             ...(parsed.priority ? { priority: parsed.priority } : {}),
-            ...(parsed.timeRange ? { timeRange: parsed.timeRange } : {}),
+            ...(parsed.timeRange ? { timeRange: parsed.timeRange, remindAt: parsed.timeRange } : {}),
           }),
         ],
       };

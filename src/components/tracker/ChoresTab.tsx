@@ -27,9 +27,9 @@ export const ChoresTab: React.FC = () => {
   const [priority, setPriority] = useState<PriorityLevel>("p2");
   const [filterMode, setFilterMode] = useState<"all" | "active" | "completed">("all");
 
-  // Filter chores from current tasks: tasks that don't have a subject (môn học) or are custom kind
+  // Filter chores: tasks explicitly marked as chore, or custom/routine tasks without study subject
   const chores = data.tasks.filter(
-    (t) => (!t.subject || t.kind === "custom" || t.kind === "water" || t.kind === "exercise") && t.date === today
+    (t) => (Boolean(t.chore) || (!t.subject && (t.kind === "custom" || t.kind === "water" || t.emoji === "🧹" || t.emoji === "💧"))) && t.date === today
   );
 
   const activeChores = chores.filter((t) => !t.completed);
@@ -53,6 +53,8 @@ export const ChoresTab: React.FC = () => {
     const newTask = makeTask(choreName, "custom", Math.max(1, minutes), today, {
       pinned,
       priority,
+      chore: true,
+      emoji: "🧹",
     });
 
     update((prev) => ({

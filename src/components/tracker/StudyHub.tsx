@@ -92,6 +92,7 @@ export const StudyHub: React.FC<StudyHubProps> = ({
   const [taskSubject, setTaskSubject] = useState("");
   const [taskMinutes, setTaskMinutes] = useState(25);
   const [isPinned, setIsPinned] = useState(false);
+  const [taskRemindAt, setTaskRemindAt] = useState("");
 
   // Early finish dialog state
   const [dialogTask, setDialogTask] = useState<Task | null>(null);
@@ -105,7 +106,7 @@ export const StudyHub: React.FC<StudyHubProps> = ({
   // We also show all tasks today if user wants, but default to study tasks or all today tasks
   const [taskFilter, setTaskFilter] = useState<"all" | "pending" | "completed">("all");
 
-  const todayTasks = data.tasks.filter((t) => t.date === today);
+  const todayTasks = data.tasks.filter((t) => t.date === today && !t.chore);
   const filteredTasks = todayTasks.filter((t) => {
     if (taskFilter === "pending") return !t.completed;
     if (taskFilter === "completed") return t.completed;
@@ -129,6 +130,7 @@ export const StudyHub: React.FC<StudyHubProps> = ({
     const newTask = makeTask(title, "pomodoro", Math.max(5, taskMinutes), today, {
       ...(taskSubject.trim() ? { subject: taskSubject.trim() } : {}),
       ...(isPinned ? { pinned: true } : {}),
+      ...(taskRemindAt.trim() ? { remindAt: taskRemindAt.trim() } : {}),
     });
 
     update((prev) => ({
@@ -138,6 +140,7 @@ export const StudyHub: React.FC<StudyHubProps> = ({
 
     toast.success(`Đã thêm bài học: ${title}!`);
     setTaskTitle("");
+    setTaskRemindAt("");
     setIsPinned(false);
   };
 
@@ -398,6 +401,15 @@ export const StudyHub: React.FC<StudyHubProps> = ({
                       step="5"
                       value={taskMinutes}
                       onChange={(e) => setTaskMinutes(Math.max(5, Number(e.target.value) || 25))}
+                      className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">⏰ Giờ nhắc</label>
+                    <input
+                      type="time"
+                      value={taskRemindAt}
+                      onChange={(e) => setTaskRemindAt(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
                   </div>

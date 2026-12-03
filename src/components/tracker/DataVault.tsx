@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTracker } from "@/lib/tracker/store";
+import { loadSecretManifesto } from "@/lib/tracker/secretManifesto";
 import { ACCESSORIES, ACCESSORY_SLOT, SPECIES } from "@/lib/tracker/gamify";
 import { petEmoji } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 
 export function DataVault() {
-  const { data, update } = useTracker();
+  const { data, update, restore } = useTracker();
   const [activeTab, setActiveTab] = useState<"telemetry" | "wardrobe" | "backup">("telemetry");
 
   const pet = data.petState;
@@ -34,7 +35,11 @@ export function DataVault() {
 
   const handleExport = () => {
     try {
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const payload = {
+        ...data,
+        secretManifesto: loadSecretManifesto(),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -57,7 +62,7 @@ export function DataVault() {
       try {
         const parsed = JSON.parse(evt.target?.result as string);
         if (parsed && typeof parsed === "object" && parsed.tasks) {
-          update(() => parsed);
+          restore(parsed);
           toast.success("✨ Đã khôi phục dữ liệu két sắt thành công!");
         } else {
           toast.error("File sao lưu không hợp lệ");

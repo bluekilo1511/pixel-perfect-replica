@@ -204,6 +204,7 @@ export interface Task {
   timeRange?: string; // "07:30 - 08:15" badge from timetable
   fromSlotId?: string;
   examId?: string | undefined; // linked exam countdown
+  chore?: boolean; // mark chores distinctly from academic study tasks
   mood?: number; // 1..4 feeling after finishing a timed task (1 = tuyệt vời)
   subject?: string; // study subject tag (from data.subjects) used by the per-subject chart
   remindAt?: string; // "HH:MM" — same-day reminder time; the app pings when it passes
@@ -250,7 +251,7 @@ export function normalizeScratch(raw: unknown): ScratchNote[] {
   return clean.slice(-SCRATCH_MAX);
 }
 
-export type SessionKind = "pomodoro" | "warmup"; // warmup = the 5-minute anti-procrastination session
+export type SessionKind = "pomodoro" | "warmup" | "exercise" | "meditation" | "custom";
 
 export interface SessionEntry {
   at: string; // ISO time the session finished
@@ -1273,9 +1274,8 @@ export function completeTask(
     claimedAchievements: { ...achievements.claimed },
     dailyStats: bumpStats(data.dailyStats, today, {
       tasks: 1,
-      ...(task.kind === "pomodoro"
-        ? { focusMin: effectiveMinutes, ...(effectiveMinutes > 0 ? { pomodoros: 1 } : {}) }
-        : {}),
+      ...(effectiveMinutes > 0 ? { focusMin: effectiveMinutes } : {}),
+      ...(task.kind === "pomodoro" && effectiveMinutes > 0 ? { pomodoros: 1 } : {}),
     }),
     dailyBoss,
     game: {
@@ -1298,13 +1298,13 @@ export function completeTask(
         : t,
     ),
     sessionLog:
-      task.kind === "pomodoro" && effectiveMinutes > 0
+      effectiveMinutes > 0
         ? [
             ...data.sessionLog,
             {
               at: now.toISOString(),
               minutes: effectiveMinutes,
-              kind: "pomodoro" as const,
+              kind: (task.kind === "pomodoro" ? "pomodoro" : "custom") as SessionKind,
               taskId: task.id,
               ...(task.subject ? { subject: task.subject } : {}),
             },
@@ -2580,10 +2580,11 @@ export function logWorkout(
 ): { data: AppData; xpEarned: number } {
   const xpEarned = Math.max(15, Math.min(120, Math.round(input.minutes * 2)));
   const coinEarned = Math.max(2, Math.min(20, Math.round(input.minutes / 5)));
+  const completedAt = new Date().toISOString();
   const newEntry: WorkoutEntry = {
     ...input,
     id: uid("wkt"),
-    completedAt: new Date().toISOString(),
+    completedAt,
     xpEarned,
   };
   const nextWorkouts = [newEntry, ...(data.workouts ?? [])].slice(0, 500);
@@ -2595,21 +2596,43 @@ export function logWorkout(
   const xpRes = addXp(nextGame, xpEarned);
   nextGame = xpRes.game;
 
+  // Defeat daily boss if active
+  const today = input.date;
+  let dailyBoss = data.dailyBoss;
+  if (data.dailyBoss.date !== today || !data.dailyBoss.defeated) {
+    dailyBoss = { date: today, defeated: true };
+    nextGame = defeatBoss(nextGame);
+  }
+
   const petRes = grantPetXp(data.petState, Math.round(xpEarned * 0.8));
   const sc = checkStreak(data.streak, data.inventory, input.date);
+  const activeStreak = recordCompletion(sc.streak, input.date);
   const nextDailyStats = bumpStats(data.dailyStats, input.date, {
     focusMin: input.minutes,
     tasks: 1,
   });
 
+  // Mirror session into sessionLog for Golden Hours & Focus Journal
+  const nextSessionLog: SessionEntry[] = [
+    ...data.sessionLog,
+    {
+      at: completedAt,
+      minutes: input.minutes,
+      kind: "exercise" as SessionKind,
+      subject: "Thể dục",
+    },
+  ].slice(-400);
+
   const next: AppData = {
     ...data,
     workouts: nextWorkouts,
     game: nextGame,
+    dailyBoss,
     petState: petRes.pet,
-    streak: sc.streak,
+    streak: activeStreak,
     inventory: sc.inventory,
     dailyStats: nextDailyStats,
+    sessionLog: nextSessionLog,
   };
 
   return { data: next, xpEarned };
@@ -2627,33 +2650,57 @@ export function logMeditation(
   input: Omit<MeditationEntry, "id" | "completedAt" | "xpEarned">,
 ): { data: AppData; xpEarned: number } {
   const xpEarned = Math.max(10, Math.min(100, Math.round(input.minutes * 2)));
+  const completedAt = new Date().toISOString();
   const newEntry: MeditationEntry = {
     ...input,
     id: uid("med"),
-    completedAt: new Date().toISOString(),
+    completedAt,
     xpEarned,
   };
   const nextMeditations = [newEntry, ...(data.meditations ?? [])].slice(0, 500);
 
-  const xpRes = addXp(data.game, xpEarned);
-  const nextGame = xpRes.game;
+  let nextGame = data.game;
+  const xpRes = addXp(nextGame, xpEarned);
+  nextGame = xpRes.game;
+
+  // Defeat daily boss if active
+  const today = input.date;
+  let dailyBoss = data.dailyBoss;
+  if (data.dailyBoss.date !== today || !data.dailyBoss.defeated) {
+    dailyBoss = { date: today, defeated: true };
+    nextGame = defeatBoss(nextGame);
+  }
 
   const bumpedPet = bumpPet(data.petState, 0, 10);
   const petRes = grantPetXp(bumpedPet, Math.round(xpEarned * 0.8));
   const sc = checkStreak(data.streak, data.inventory, input.date);
+  const activeStreak = recordCompletion(sc.streak, input.date);
   const nextDailyStats = bumpStats(data.dailyStats, input.date, {
     focusMin: input.minutes,
     tasks: 1,
   });
 
+  // Mirror session into sessionLog for Golden Hours & Focus Journal
+  const nextSessionLog: SessionEntry[] = [
+    ...data.sessionLog,
+    {
+      at: completedAt,
+      minutes: input.minutes,
+      kind: "meditation" as SessionKind,
+      subject: "Thiền định",
+    },
+  ].slice(-400);
+
   const next: AppData = {
     ...data,
     meditations: nextMeditations,
     game: nextGame,
+    dailyBoss,
     petState: petRes.pet,
-    streak: sc.streak,
+    streak: activeStreak,
     inventory: sc.inventory,
     dailyStats: nextDailyStats,
+    sessionLog: nextSessionLog,
   };
 
   return { data: next, xpEarned };

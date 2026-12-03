@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { dateStr } from "@/lib/tracker/model";
 import { dueReminders, pruneFiredKeys } from "@/lib/tracker/reminders";
+import { ting } from "@/lib/tracker/effects";
 
 const STORE_KEY = "ttp-reminders-fired";
 
@@ -25,61 +25,75 @@ const saveFired = (keys: string[]) => {
   }
 };
 
-/** Fires each task's ⏰ reminder once per day: a toast, plus a browser notification when allowed. */
+/** Fires each task's ⏰ reminder once per day: a toast, chime, plus a browser notification when allowed.
+ * Headless: zero layout shift on the main layout.
+ */
 export function TaskReminders() {
   const { data } = useTracker();
   const firedRef = useRef<Set<string> | null>(null);
-  const [perm, setPerm] = useState<string>(
-    typeof Notification !== "undefined" ? Notification.permission : "denied",
-  );
 
   useEffect(() => {
+    const now = new Date();
+    const today = dateStr(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+
     if (firedRef.current === null) {
-      const today = dateStr();
-      firedRef.current = new Set(pruneFiredKeys([...loadFired()], today));
+      const loaded = pruneFiredKeys([...loadFired()], today);
+      const set = new Set(loaded);
+
+      // Seed any task reminder that expired more than 15 mins ago as already handled
+      // to completely prevent notification storms upon initial page load
+      for (const t of data.tasks) {
+        if (t.date === today && t.remindAt) {
+          const [h, m] = t.remindAt.split(":").map(Number);
+          if (h !== undefined && m !== undefined) {
+            const rMin = h * 60 + (m ?? 0);
+            if (nowMin - rMin > 15) {
+              set.add(`${t.id}@${today}`);
+            }
+          }
+        }
+      }
+      firedRef.current = set;
+      saveFired([...set]);
     }
+
     const check = () => {
       const fired = firedRef.current;
       if (!fired) return;
-      const now = new Date();
-      const today = dateStr(now);
-      const due = dueReminders(data.tasks, today, now.getHours() * 60 + now.getMinutes(), fired);
+      const curNow = new Date();
+      const curToday = dateStr(curNow);
+      const curMin = curNow.getHours() * 60 + curNow.getMinutes();
+
+      // Look back at most 15 minutes
+      const due = dueReminders(data.tasks, curToday, curMin, fired, 15);
       if (!due.length) return;
+
       for (const r of due) {
         fired.add(r.key);
+        ting();
         toast.info(`⏰ ${r.title}`, {
           description: `Đã tới giờ nhắc ${r.hhmm} — bắt tay vào làm nhé!`,
           duration: 10_000,
         });
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification("Task Tracker Pro", {
+            new Notification("Blueliz Task Tracker", {
               body: `${r.title} — đã tới giờ nhắc ${r.hhmm}`,
             });
           } catch {
-            /* some browsers reject notifications outside a user gesture */
+            /* ignore notification error */
           }
         }
       }
-      saveFired(pruneFiredKeys([...fired], today));
+      saveFired(pruneFiredKeys([...fired], curToday));
     };
+
     check();
     const iv = setInterval(check, 15_000);
     return () => clearInterval(iv);
   }, [data.tasks]);
 
-  if (typeof Notification === "undefined" || Notification.permission !== "default") return null;
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="h-7 text-xs"
-      title="Cho phép web hiện thông báo khi tới giờ nhắc"
-      onClick={() => {
-        void Notification.requestPermission().then(setPerm);
-      }}
-    >
-      🔔 Bật thông báo trình duyệt
-    </Button>
-  );
+  // Headless component: no DOM rendered so layout never jumps
+  return null;
 }

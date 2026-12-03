@@ -86,7 +86,18 @@ export function createWriter(handle: Handle) {
 }
 
 export function downloadData(data: AppData, name = FILE_NAME) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  let payload: AppData & { secretManifesto?: unknown } = data;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem("blueliz_secret_manifesto_v1");
+      if (raw) {
+        payload = { ...data, secretManifesto: JSON.parse(raw) };
+      }
+    }
+  } catch {
+    /* ignore localStorage error */
+  }
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
