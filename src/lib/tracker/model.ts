@@ -2712,3 +2712,29 @@ export function deleteMeditation(data: AppData, id: string): AppData {
     meditations: (data.meditations ?? []).filter((m) => m.id !== id),
   };
 }
+
+/**
+ * Single source of truth for which hub a task belongs to.
+ * Study = 📚 pomodoro tasks or anything tied to a subject (unless explicitly a chore).
+ * Chore = everything else (custom, water, exercise reminders, explicit 🧹 chores).
+ * The two sets are disjoint and together cover every task, so the Study and
+ * Chores hubs can fully replace the old "Hôm nay" list without overlap.
+ */
+export function isChoreTask(t: Pick<Task, "chore" | "subject" | "kind">): boolean {
+  if (t.chore) return true;
+  return !t.subject && t.kind !== "pomodoro";
+}
+
+export function isStudyTask(t: Pick<Task, "chore" | "subject" | "kind">): boolean {
+  return !isChoreTask(t);
+}
+
+/** Tasks of a given day sorted: open first, pinned first, then by reminder time. */
+export function sortDayTasks<T extends Pick<Task, "completed" | "pinned" | "remindAt">>(tasks: T[]): T[] {
+  return [...tasks].sort(
+    (a, b) =>
+      Number(a.completed) - Number(b.completed) ||
+      Number(!!b.pinned) - Number(!!a.pinned) ||
+      (a.remindAt ?? "99:99").localeCompare(b.remindAt ?? "99:99"),
+  );
+}

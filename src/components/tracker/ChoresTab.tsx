@@ -1,135 +1,163 @@
 import React, { useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
-import { makeTask, dateStr, type PriorityLevel } from "@/lib/tracker/model";
 import {
-  Sparkles,
-  CheckCircle2,
-  Circle,
-  Plus,
-  Trash2,
-  Pin,
-  Clock,
-  Layers,
-  Home,
-  Coffee,
-  CheckCheck,
-} from "lucide-react";
+  makeTask,
+  dateStr,
+  isChoreTask,
+  sortDayTasks,
+  type PriorityLevel,
+} from "@/lib/tracker/model";
+import { shiftDate } from "@/lib/tracker/gamify";
+import { formatDateVN } from "@/lib/tracker/exams";
+import { TaskRow } from "./TodayPanel";
+import { DateInputVN } from "./DateInputVN";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sparkles, Plus, Pin, Coffee } from "lucide-react";
 import { toast } from "sonner";
 
-export const ChoresTab: React.FC = () => {
-  const { data, update, finish } = useTracker();
-  const today = dateStr();
+const CHORE_PRESETS = [
+  { title: "Dọn dẹp bàn học", minutes: 5 },
+  { title: "Uống 1 cốc nước", minutes: 2 },
+  { title: "Gấp chăn & quét phòng", minutes: 10 },
+  { title: "Đổ rác & rửa chén", minutes: 15 },
+  { title: "Soạn sách vở cho ngày mai", minutes: 5 },
+  { title: "Tắm & vệ sinh cá nhân", minutes: 20 },
+];
 
-  // New chore form state
+/**
+ * Việc vặt = every task that is not a study task (see isChoreTask). It reads the
+ * same `data.tasks` as Học tập, Ctrl+Q and the overview, and renders rows with
+ * the shared TaskRow, so timer / complete / edit / pin behave identically.
+ */
+export const ChoresTab: React.FC = () => {
+  const { data, update } = useTracker();
+  const today = dateStr();
+  const tomorrow = shiftDate(today, 1);
+
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState(10);
   const [pinned, setPinned] = useState(false);
   const [priority, setPriority] = useState<PriorityLevel>("p2");
-  const [filterMode, setFilterMode] = useState<"all" | "active" | "completed">("all");
+  const [remindAt, setRemindAt] = useState("");
+  const [targetDate, setTargetDate] = useState(today);
+  const [viewDate, setViewDate] = useState(today);
 
-  // Filter chores: tasks explicitly marked as chore, or custom/routine tasks without study subject
-  const chores = data.tasks.filter(
-    (t) => (Boolean(t.chore) || (!t.subject && (t.kind === "custom" || t.kind === "water" || t.emoji === "🧹" || t.emoji === "💧"))) && t.date === today
-  );
+  const choresOf = (d: string) => sortDayTasks(data.tasks.filter((t) => t.date === d && isChoreTask(t)));
+  const todayChores = choresOf(today);
+  const tomorrowChores = choresOf(tomorrow);
+  const shown = choresOf(viewDate);
+  const open = shown.filter((t) => !t.completed);
+  const done = shown.filter((t) => t.completed);
+  const dayLabel = (d: string) =>
+    d === today ? "Hôm nay" : d === tomorrow ? "Ngày mai" : formatDateVN(d);
 
-  const activeChores = chores.filter((t) => !t.completed);
-  const completedChores = chores.filter((t) => t.completed);
-
-  const displayedChores =
-    filterMode === "active"
-      ? activeChores
-      : filterMode === "completed"
-      ? completedChores
-      : chores;
-
-  const handleAddChore = (e: React.FormEvent) => {
+  const add = (e: React.FormEvent) => {
     e.preventDefault();
-    const choreName = title.trim();
-    if (!choreName) {
-      toast.error("Vui lòng nhập tên việc vặt cần làm!");
+    const name = title.trim();
+    if (!name) {
+      toast.error("Nhập tên việc cần làm đã nhé!");
       return;
     }
-
-    const newTask = makeTask(choreName, "custom", Math.max(1, minutes), today, {
-      pinned,
+    const task = makeTask(name, "custom", Math.max(1, minutes), targetDate, {
+      ...(pinned ? { pinned: true } : {}),
+      ...(remindAt ? { remindAt } : {}),
       priority,
       chore: true,
       emoji: "🧹",
     });
-
-    update((prev) => ({
-      ...prev,
-      tasks: [newTask, ...prev.tasks],
-    }));
-
-    toast.success(`Đã thêm: ${choreName}`);
+    update((d) => ({ ...d, tasks: [...d.tasks, task] }));
+    toast.success(`Đã thêm "${name}" vào ${dayLabel(targetDate).toLowerCase()}`);
+    setViewDate(targetDate);
     setTitle("");
-    setMinutes(10);
+    setRemindAt("");
+    setPinned(false);
   };
-
-  const handleComplete = (taskId: string, taskTitle: string) => {
-    finish(taskId);
-    toast.success(`Hoàn thành: ${taskTitle}!`, {
-      description: "+XP và Xu đã được cộng vào tài khoản!",
-    });
-  };
-
-  const handleDelete = (taskId: string) => {
-    update((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== taskId),
-    }));
-  };
-
-  const handleTogglePin = (taskId: string) => {
-    update((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, pinned: !t.pinned } : t)),
-    }));
-  };
-
-  const CHORE_PRESETS = [
-    { title: "Dọn dẹp bàn học", minutes: 5 },
-    { title: "Uống 1 cốc nước ấm", minutes: 2 },
-    { title: "Gấp chăn màn & Quét phòng", minutes: 10 },
-    { title: "Đổ rác & Rửa chén", minutes: 15 },
-    { title: "Chuẩn bị sách vở cho ngày mai", minutes: 5 },
-    { title: "Tắm & Vệ sinh cá nhân", minutes: 20 },
-  ];
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto p-4 sm:p-6 space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-border/60 pb-5">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
-              <Home className="w-6 h-6" />
-            </span>
-            Khu Việc Vặt & Đời Sống
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Quản lý việc nhà, sinh hoạt, thói quen hàng ngày gọn gàng, không bị lẫn với việc học!
-          </p>
-        </div>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        <div className="space-y-4 xl:col-span-5">
+          <form onSubmit={add} className="glass space-y-3.5 p-5">
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <Plus className="h-4 w-4 text-primary" /> Thêm việc vặt
+            </h3>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold text-foreground">
-            <CheckCheck className="w-4 h-4 text-emerald-500" />
-            <span>Đã xong: {completedChores.length} / {chores.length} việc</span>
-          </div>
-        </div>
-      </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { d: today, l: "Hôm nay" },
+                { d: tomorrow, l: "Ngày mai" },
+              ].map((o) => (
+                <button
+                  key={o.d}
+                  type="button"
+                  onClick={() => setTargetDate(o.d)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    targetDate === o.d
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {o.l}
+                </button>
+              ))}
+              <DateInputVN
+                className="w-36"
+                value={targetDate}
+                onChange={(iso) => iso && setTargetDate(iso)}
+                ariaLabel="Chọn ngày khác"
+              />
+            </div>
 
-      {/* Main Grid: Form & List */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Input Form & Presets (5 cols) */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Quick Presets */}
-          <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              Thêm nhanh thói quen thường ngày
+            <Input
+              placeholder="VD: Rửa bát, tưới cây, mua đồ…"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">Phút</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={600}
+                  value={minutes}
+                  onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">⏰ Nhắc</label>
+                <Input type="time" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">Ưu tiên</label>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as PriorityLevel)}
+                  className="h-9 w-full rounded-md border border-input bg-popover px-2 text-sm"
+                >
+                  <option value="p1">🔴 P1</option>
+                  <option value="p2">🟡 P2</option>
+                  <option value="p3">🔵 P3</option>
+                  <option value="p4">🟢 P4</option>
+                </select>
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+              <Pin className="h-3.5 w-3.5 text-amber-500" /> Ghim lặp lại mỗi ngày
+            </label>
+
+            <Button type="submit" className="w-full gap-2">
+              <Plus className="h-4 w-4" /> Thêm vào {dayLabel(targetDate).toLowerCase()}
+            </Button>
+          </form>
+
+          <div className="glass space-y-3 p-5">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <Sparkles className="h-4 w-4 text-amber-500" /> Thói quen hay dùng
             </h3>
             <div className="flex flex-wrap gap-2">
               {CHORE_PRESETS.map((p) => (
@@ -140,215 +168,61 @@ export const ChoresTab: React.FC = () => {
                     setTitle(p.title);
                     setMinutes(p.minutes);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-border/60 bg-background hover:bg-accent text-xs font-medium text-foreground transition-all"
+                  className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
                 >
                   {p.title} ({p.minutes}p)
                 </button>
               ))}
             </div>
           </div>
-
-          {/* Add Chore Form */}
-          <form
-            onSubmit={handleAddChore}
-            className="rounded-2xl border border-border/60 bg-card p-5 space-y-4 shadow-sm"
-          >
-            <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
-              <Plus className="w-4 h-4 text-primary" />
-              Tạo việc vặt mới
-            </h3>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Tên việc cần làm *</label>
-              <input
-                type="text"
-                placeholder="Ví dụ: Rửa bát, tưới cây, mua đồ dùng..."
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Thời gian (phút)</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="180"
-                  value={minutes}
-                  onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Mức ưu tiên</label>
-                <select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as PriorityLevel)}
-                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                >
-                  <option value="p1">Ưu tiên 1 (Gấp & Quan trọng) 🔴</option>
-                  <option value="p2">Ưu tiên 2 (Quan trọng dài hạn) 🟡</option>
-                  <option value="p3">Ưu tiên 3 (Cần làm sớm) 🔵</option>
-                  <option value="p4">Ưu tiên 4 (Thảnh thơi) 🟢</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="checkbox"
-                id="pinChore"
-                checked={pinned}
-                onChange={(e) => setPinned(e.target.checked)}
-                className="rounded border-input text-primary focus:ring-primary"
-              />
-              <label htmlFor="pinChore" className="text-xs font-medium text-foreground cursor-pointer flex items-center gap-1.5">
-                <Pin className="w-3.5 h-3.5 text-primary" />
-                Ghim việc này lặp lại mỗi ngày
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow transition-all flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              Thêm việc vặt
-            </button>
-          </form>
         </div>
 
-        {/* Right Column: Chores List (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Filter Bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-            <div className="flex items-center gap-1.5">
+        <section className="glass space-y-3 p-5 xl:col-span-7">
+          <div className="flex items-center gap-1 self-start rounded-xl border border-border/80 bg-muted/30 p-1 w-fit">
+            {[
+              { d: today, l: `Hôm nay (${todayChores.filter((t) => t.completed).length}/${todayChores.length})` },
+              { d: tomorrow, l: `Ngày mai (${tomorrowChores.length})` },
+            ].map((o) => (
               <button
+                key={o.d}
                 type="button"
-                onClick={() => setFilterMode("all")}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  filterMode === "all"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent"
+                onClick={() => setViewDate(o.d)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  viewDate === o.d ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Tất cả ({chores.length})
+                {o.l}
               </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode("active")}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  filterMode === "active"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent"
-                }`}
-              >
-                Chưa xong ({activeChores.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode("completed")}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  filterMode === "completed"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent"
-                }`}
-              >
-                Đã xong ({completedChores.length})
-              </button>
-            </div>
+            ))}
+            {viewDate !== today && viewDate !== tomorrow && (
+              <span className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+                {formatDateVN(viewDate)} ({shown.length})
+              </span>
+            )}
           </div>
 
-          {/* List */}
-          {displayedChores.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-border rounded-2xl bg-card/40">
-              <Coffee className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-muted-foreground">Không có việc vặt nào trong danh sách!</p>
-              <p className="text-xs text-muted-foreground/80 mt-1">
-                Tất cả việc nhà đã được giải quyết hoặc chưa được thêm vào.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {displayedChores.map((c) => (
-                <div
-                  key={c.id}
-                  className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                    c.completed
-                      ? "border-border/50 bg-card/40 opacity-70"
-                      : "border-border bg-card shadow-xs hover:border-primary/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => handleComplete(c.id, c.title)}
-                      className="text-muted-foreground hover:text-primary transition-colors flex-shrink-0"
-                      title={c.completed ? "Đã xong" : "Đánh dấu hoàn thành"}
-                    >
-                      {c.completed ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/20" />
-                      ) : (
-                        <Circle className="w-5 h-5" />
-                      )}
-                    </button>
-
-                    <div className="min-w-0 space-y-0.5">
-                      <div className={`text-sm font-semibold truncate ${c.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                        {c.title}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {c.minutes}p
-                        </span>
-                        {c.priority && (
-                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                            c.priority === "p1" ? "text-red-500 bg-red-500/10" : c.priority === "p4" ? "text-emerald-500 bg-emerald-500/10" : "text-amber-500 bg-amber-500/10"
-                          }`}>
-                            {c.priority === "p1" ? "P1" : c.priority === "p2" ? "P2" : c.priority === "p3" ? "P3" : "P4"}
-                          </span>
-                        )}
-                        {c.pinned && (
-                          <span className="flex items-center gap-0.5 text-primary text-[10px] font-semibold">
-                            <Pin className="w-3 h-3" /> Ghim mỗi ngày
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePin(c.id)}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        c.pinned
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-accent"
-                      }`}
-                      title={c.pinned ? "Bỏ ghim hàng ngày" : "Ghim lặp lại hàng ngày"}
-                    >
-                      <Pin className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(c.id)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                      title="Xóa việc này"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+          <ul className="space-y-2">
+            {open.map((t) => (
+              <TaskRow key={t.id} task={t} />
+            ))}
+          </ul>
+          {!shown.length && (
+            <div className="rounded-2xl border border-dashed border-border py-10 text-center">
+              <Coffee className="mx-auto mb-2 h-9 w-9 text-muted-foreground/40" />
+              <p className="text-sm text-muted-foreground">{dayLabel(viewDate)} chưa có việc vặt nào.</p>
             </div>
           )}
-        </div>
+          {done.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">✓ Đã xong ({done.length})</p>
+              <ul className="space-y-2">
+                {done.map((t) => (
+                  <TaskRow key={t.id} task={t} />
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

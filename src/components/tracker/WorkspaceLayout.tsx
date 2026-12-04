@@ -44,17 +44,17 @@ import { StudyHub } from "./StudyHub";
 type TodayViewMode = "list" | "eisenhower" | "timeline";
 
 const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string }> = {
-  today: { title: "Hôm nay", icon: "☀️" },
-  study_hub: { title: "Trung tâm Học tập", icon: "📚" },
+  today: { title: "Tổng quan hôm nay", icon: "☀️" },
+  study_hub: { title: "Học tập · Nhiệm vụ & Bấm giờ", icon: "📝" },
   fitness: { title: "Tập thể dục & Rèn luyện", icon: "💪" },
   meditation: { title: "Thiền & Tĩnh tâm", icon: "🧘" },
   chores: { title: "Việc vặt & Đời sống", icon: "🧹" },
   eisenhower: { title: "Ma trận Eisenhower", icon: "🧭" },
   timeline: { title: "Timeline 24h", icon: "⏳" },
-  week: { title: "Thời khóa biểu & Lịch trình", icon: "📅" },
-  exams: { title: "Kỳ thi & Mục tiêu tuần", icon: "🎯" },
-  grades: { title: "Môn học & Bảng điểm", icon: "📚" },
-  study: { title: "Thư viện học (Flashcards & Sơ đồ)", icon: "🎓" },
+  week: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
+  exams: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
+  grades: { title: "Học tập · Sổ điểm & Môn", icon: "📊" },
+  study: { title: "Học tập · Thư viện & Sơ đồ", icon: "🎓" },
   shop: { title: "Cửa hàng & Vòng quay", icon: "🛍️" },
   stats: { title: "Thống kê & Giờ vàng", icon: "📊" },
   chronicle: { title: "Nhật ký & Báo cáo", icon: "📖" },
@@ -65,7 +65,6 @@ export function WorkspaceLayout() {
   const { data } = useTracker();
   const [currentTab, setCurrentTab] = useState<WorkspaceTab>("today");
   const [todayView, setTodayView] = useState<TodayViewMode>("list");
-  const [weekView, setWeekView] = useState<"school" | "personal">("school");
   const [chronicleView, setChronicleView] = useState<"report" | "hall" | "friend">("report");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 1024);
@@ -149,15 +148,8 @@ export function WorkspaceLayout() {
                 title = "Timeline 24h (Dòng chảy trong ngày)";
                 desc = "Khung giờ trong ngày kết hợp giờ học lớp, lịch riêng và nhiệm vụ";
               } else {
-                title = "Hôm nay (Danh sách việc)";
-                desc = `Nhiệm vụ cần làm · ${formattedToday}`;
+                desc = `Học, việc vặt, tập & thiền trong ngày · ${formattedToday}`;
               }
-            } else if (currentTab === "week") {
-              title =
-                weekView === "school"
-                  ? "Thời khóa biểu trường (Lớp học)"
-                  : "Lịch cá nhân & Sinh hoạt (Ngoài giờ)";
-              desc = "Tách bạch giữa thời khóa biểu trên lớp và lịch sinh hoạt cá nhân";
             }
 
             return (
@@ -195,7 +187,7 @@ export function WorkspaceLayout() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  📋 Danh sách
+                  ☀️ Tổng quan
                 </button>
                 <button
                   type="button"

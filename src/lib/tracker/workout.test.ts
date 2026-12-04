@@ -99,6 +99,7 @@ describe("workout tracking", () => {
       lastQualifiedDate: "2026-12-01",
       lastCheckDate: "2026-12-01",
       today: { date: "2026-12-01", done: 3 },
+      restDates: [],
     };
 
     const res = logWorkout(initial, {

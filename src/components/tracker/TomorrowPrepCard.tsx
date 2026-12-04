@@ -54,7 +54,7 @@ export function TomorrowPrepCard() {
                 <input
                   type="checkbox"
                   checked={!skipped[s.id]}
-                  onChange={(e) => setSkipped((m) => ({ ...m, [s.id]: e.target.checked }))}
+                  onChange={(e) => setSkipped((m) => ({ ...m, [s.id]: !e.target.checked }))}
                   aria-label={`Ôn ${s.title}`}
                 />
                 <div className="min-w-0 flex-1">

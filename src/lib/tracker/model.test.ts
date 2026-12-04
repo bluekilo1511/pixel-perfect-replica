@@ -845,3 +845,20 @@ describe("priority, subtasks & eisenhower", () => {
     expect(deduceEisenhower(quickChore)).toBe("delegate");
   });
 });
+
+import { isChoreTask as _isChore, isStudyTask as _isStudy } from "./model";
+describe("hub classification (Học tập vs Việc vặt)", () => {
+  it("splits every task into exactly one hub", () => {
+    const cases = [
+      { kind: "pomodoro" as const },
+      { kind: "custom" as const, subject: "Toán học" },
+      { kind: "custom" as const },
+      { kind: "water" as const },
+      { kind: "exercise" as const },
+      { kind: "pomodoro" as const, chore: true },
+    ];
+    const study = cases.map((c) => _isStudy(c));
+    expect(study).toEqual([true, true, false, false, false, false]);
+    cases.forEach((c) => expect(_isStudy(c)).toBe(!_isChore(c)));
+  });
+});

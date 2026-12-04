@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTracker } from "@/lib/tracker/store";
-import { dateStr, xpForLevel } from "@/lib/tracker/model";
+import { dateStr, isChoreTask, isStudyTask, xpForLevel } from "@/lib/tracker/model";
 import { compressImage } from "@/lib/tracker/image";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -41,7 +41,10 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
   const { data, update, status, fileName } = useTracker();
   const fileRef = useRef<HTMLInputElement>(null);
   const today = dateStr();
-  const pendingCount = data.tasks.filter((t) => t.date === today && !t.completed).length;
+  const pendingToday = data.tasks.filter((t) => t.date === today && !t.completed);
+  const pendingCount = pendingToday.length;
+  const pendingStudy = pendingToday.filter(isStudyTask).length;
+  const pendingChores = pendingToday.filter(isChoreTask).length;
   const level = data.game.level;
   const streak = data.streak.count;
   const coins = data.game.catCoins;
@@ -58,7 +61,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
       items: [
         {
           id: "today",
-          label: "Hôm nay",
+          label: "Tổng quan hôm nay",
           icon: "☀️",
           badge: pendingCount > 0 ? pendingCount : undefined,
         },
@@ -66,6 +69,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
           id: "study_hub",
           label: "Học tập",
           icon: "📚",
+          badge: pendingStudy > 0 ? pendingStudy : undefined,
           subItems: [
             { id: "study_hub", label: "Nhiệm vụ & Bấm giờ", icon: "📝" },
             { id: "grades", label: "Sổ điểm & Môn", icon: "📊" },
@@ -87,6 +91,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
           id: "chores",
           label: "Việc vặt",
           icon: "🧹",
+          badge: pendingChores > 0 ? pendingChores : undefined,
         },
       ],
     },
@@ -242,9 +247,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
                   <button
                     type="button"
                     onClick={() => {
-                      if (isStudy && !collapsed) {
-                        setStudyMenuOpen(!studyMenuOpen);
-                      }
+                      if (isStudy) setStudyMenuOpen(true);
                       onTabChange(item.id);
                     }}
                     title={item.label}
@@ -304,8 +307,8 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
                     <div className="ml-4 pl-2 border-l border-border/60 space-y-0.5 pt-0.5 pb-1">
                       {item.subItems.map((sub) => {
                         const isSubActive =
-                          sub.id === "study_hub"
-                            ? currentTab === "study_hub"
+                          sub.id === "week"
+                            ? currentTab === "week" || currentTab === "exams"
                             : currentTab === sub.id;
 
                         return (

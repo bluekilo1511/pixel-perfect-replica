@@ -17,6 +17,9 @@ import { clearScratch, promoteScratch, removeScratch } from "@/lib/tracker/scrat
 import {
   addExam,
   dateStr,
+  isChoreTask,
+  isStudyTask,
+  sortDayTasks,
   editTask,
   setTaskSubject,
   KIND_META,
@@ -147,7 +150,7 @@ function ScratchCard() {
   );
 }
 
-function TaskRow({ task }: { task: Task }) {
+export function TaskRow({ task }: { task: Task }) {
   const { data, timer, startTimer, pauseTimer, finish, update, adjustCompletedTaskMinutes } = useTracker();
   const running = timer?.taskId === task.id;
   const secs = running ? timer.remaining : task.remainingSeconds || task.minutes * 60;
@@ -1304,17 +1307,45 @@ export function WeekReviewCard() {
   );
 }
 
+function goTo(tab: string) {
+  window.dispatchEvent(new CustomEvent("ppr:goto-tab", { detail: tab }));
+}
+
+/**
+ * "Hôm nay" is now an overview only. Tasks are managed in their own hubs
+ * (Học tập › Nhiệm vụ, Việc vặt, Tập, Thiền) which share the same data, so
+ * nothing is listed or edited twice.
+ */
 export function TodayPanel() {
   const { data, update } = useTracker();
   const today = dateStr();
   const mode = normalizeStudyMode(data.settings.studyMode);
-  const tasks = data.tasks
-    .filter((t) => t.date === today)
-    .sort(
-      (a, b) =>
-        Number(a.completed) - Number(b.completed) || Number(!!b.pinned) - Number(!!a.pinned),
-    );
-  const done = tasks.filter((t) => t.completed).length;
+  const todayTasks = data.tasks.filter((t) => t.date === today);
+  const study = sortDayTasks(todayTasks.filter(isStudyTask));
+  const chores = sortDayTasks(todayTasks.filter(isChoreTask));
+  const sessionsToday = data.sessionLog.filter((e) => dateStr(new Date(e.at)) === today);
+  const minOf = (k: string) =>
+    sessionsToday.filter((e) => e.kind === k).reduce((a, e) => a + (e.minutes || 0), 0);
+  const studyMin = study.filter((t) => t.completed).reduce((a, t) => a + (t.minutes || 0), 0);
+
+  const areas = [
+    {
+      tab: "study_hub",
+      icon: "📚",
+      title: "Học tập",
+      stat: `${study.filter((t) => t.completed).length}/${study.length} bài · ${studyMin} phút`,
+      next: study.filter((t) => !t.completed).slice(0, 3),
+    },
+    {
+      tab: "chores",
+      icon: "🧹",
+      title: "Việc vặt",
+      stat: `${chores.filter((t) => t.completed).length}/${chores.length} việc`,
+      next: chores.filter((t) => !t.completed).slice(0, 3),
+    },
+    { tab: "fitness", icon: "💪", title: "Tập thể dục", stat: `${minOf("exercise")} phút hôm nay`, next: [] },
+    { tab: "meditation", icon: "🧘", title: "Thiền", stat: `${minOf("meditation")} phút hôm nay`, next: [] },
+  ];
 
   return (
     <div className="space-y-4">
@@ -1325,75 +1356,46 @@ export function TodayPanel() {
 
       <MorningBriefingCard />
 
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        {areas.map((a) => (
+          <button
+            key={a.tab}
+            type="button"
+            onClick={() => goTo(a.tab)}
+            className="glass group flex flex-col gap-2 p-4 text-left transition hover:ring-2 hover:ring-primary/40"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-base font-bold">
+                {a.icon} {a.title}
+              </span>
+              <span className="text-xs text-muted-foreground group-hover:text-primary">Mở →</span>
+            </div>
+            <span className="text-sm font-semibold text-primary">{a.stat}</span>
+            {a.next.length > 0 && (
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {a.next.map((t) => (
+                  <li key={t.id} className="truncate">
+                    ○ {t.remindAt ? `${t.remindAt} · ` : ""}
+                    {t.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </button>
+        ))}
+      </div>
+
       <NotesCard />
 
-      <section className="glass p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">✅ Nhiệm vụ cần làm hôm nay</h2>
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span
-              className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium"
-              title="Thêm nhanh từ bất kỳ đâu (Ctrl+Q)"
-            >
-              ⚡ Ctrl+Q
-            </span>
-            {done}/{tasks.length}
-          </span>
-        </div>
-        <Button
-          variant="outline"
-          className="mb-3 w-full text-xs font-semibold"
-          onClick={() => {
-            if (typeof Notification !== "undefined" && Notification.permission === "default")
-              Notification.requestPermission().catch(() => {});
-            const r = syncTodaySlots(data);
-            if (!r.added) {
-              toast("Lịch cá nhân hôm nay đã có đủ trong danh sách 👍");
-              return;
-            }
-            update((d) => syncTodaySlots(d).data);
-            toast.success(`Đã nạp ${r.added} mục lịch cá nhân hôm nay 🗓️`, {
-              description: "Chỉ nạp từ Lịch cá nhân ngoài giờ (không lấy từ TKB trường).",
-            });
-          }}
-        >
-          ⚡ Nạp lịch cá nhân hôm nay vào việc cần làm
-        </Button>
-        <PrepSuggestionBar />
-        <AddTask />
+      <section className="glass space-y-3 p-5">
+        <h2 className="text-lg font-semibold">⚡ Ghi nhanh</h2>
+        <p className="text-xs text-muted-foreground">
+          Việc mới tự vào đúng chỗ: có môn / 📚 học → Học tập, còn lại → Việc vặt. Ctrl+Q để thêm từ bất kỳ đâu.
+        </p>
         <TemplatesCard />
         <ScratchCard />
-        {(() => {
-          const open = tasks.filter((t) => !t.completed);
-          const completed = tasks.filter((t) => t.completed);
-          return (
-            <>
-              <ul className="mt-4 space-y-2">
-                {open.map((t) => (
-                  <TaskRow key={t.id} task={t} />
-                ))}
-                {!tasks.length && (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    Chưa có nhiệm vụ nào.
-                  </p>
-                )}
-              </ul>
-              {completed.length > 0 && (
-                <div className="mt-4">
-                  <p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    ✓ Đã hoàn thành ({completed.length})
-                  </p>
-                  <ul className="space-y-2">
-                    {completed.map((t) => (
-                      <TaskRow key={t.id} task={t} />
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          );
-        })()}
       </section>
+
       {!gamifyHidden(mode) && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <DailyQuestsCard />

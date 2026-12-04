@@ -112,7 +112,7 @@ export function PersonalScheduleCard() {
     ].join(" ");
 
   return (
-    <section className="glass p-5">
+    <section className="glass @container p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">📅 Lịch riêng (ngoài giờ học)</h2>
@@ -126,7 +126,7 @@ export function PersonalScheduleCard() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-7">
         {data.personal.days.map((day) => (
           <div
             key={day.dayIndex}

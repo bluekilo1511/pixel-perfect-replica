@@ -34,8 +34,8 @@ describe("Life OS Modules", () => {
         <ChoresTab />
       </TrackerProvider>
     );
-    expect(screen.getByText(/Khu Việc Vặt & Đời Sống/i)).toBeDefined();
-    expect(screen.getByText(/Tạo việc vặt mới/i)).toBeDefined();
+    expect(screen.getByText(/Thêm việc vặt/i)).toBeDefined();
+    expect(screen.getByText(/Thói quen hay dùng/i)).toBeDefined();
   });
 
   it("renders StudyHub properly with sub-tabs", () => {
@@ -44,9 +44,9 @@ describe("Life OS Modules", () => {
         <StudyHub />
       </TrackerProvider>
     );
-    expect(screen.getByText(/Trung Tâm Học Tập & Học Đường/i)).toBeDefined();
-    expect(screen.getByText(/Nhiệm vụ học/i)).toBeDefined();
-    expect(screen.getByText(/Sổ điểm & Môn/i)).toBeDefined();
+    // Navigation lives only in the sidebar now — no duplicate in-page switcher.
+    expect(screen.queryByText(/Thư viện & Mindmap/i)).toBeNull();
+    expect(screen.getByText(/Thêm bài cần học/i)).toBeDefined();
   });
 });
 
@@ -57,10 +57,8 @@ describe("StudyHub interactive features", () => {
         <StudyHub initialSubTab="tasks" />
       </TrackerProvider>
     );
-    expect(screen.getByText(/Nhiệm vụ học & Bấm giờ/i)).toBeDefined();
-    expect(screen.getByText(/Sổ điểm & Môn/i)).toBeDefined();
-    expect(screen.getByText(/Thời khóa biểu & Thi/i)).toBeDefined();
-    expect(screen.getByText(/Thư viện & Mindmap/i)).toBeDefined();
-    expect(screen.getByText(/Thêm bài tập \/ Tiết ôn tập/i)).toBeDefined();
+    expect(screen.getByText(/Thêm bài cần học/i)).toBeDefined();
+    expect(screen.getAllByText(/Ngày mai/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("option", { name: /Môn mới/i })).toBeDefined();
   });
 });
