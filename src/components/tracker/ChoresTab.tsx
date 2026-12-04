@@ -16,12 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Sparkles, Plus, Pin, Coffee } from "lucide-react";
 import { toast } from "sonner";
 
+// minutes = 0 → chỉ cần tick xong, không bấm giờ.
 const CHORE_PRESETS = [
+  { title: "Uống 1 cốc nước", minutes: 0 },
+  { title: "Đổ rác", minutes: 0 },
+  { title: "Tưới cây", minutes: 0 },
+  { title: "Soạn sách vở cho ngày mai", minutes: 0 },
   { title: "Dọn dẹp bàn học", minutes: 5 },
-  { title: "Uống 1 cốc nước", minutes: 2 },
   { title: "Gấp chăn & quét phòng", minutes: 10 },
-  { title: "Đổ rác & rửa chén", minutes: 15 },
-  { title: "Soạn sách vở cho ngày mai", minutes: 5 },
+  { title: "Rửa chén", minutes: 15 },
   { title: "Tắm & vệ sinh cá nhân", minutes: 20 },
 ];
 
@@ -37,6 +40,8 @@ export const ChoresTab: React.FC = () => {
 
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState(10);
+  // Phần lớn việc vặt chỉ cần tick xong → mặc định không bấm giờ.
+  const [timed, setTimed] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [priority, setPriority] = useState<PriorityLevel>("p2");
   const [remindAt, setRemindAt] = useState("");
@@ -59,7 +64,7 @@ export const ChoresTab: React.FC = () => {
       toast.error("Nhập tên việc cần làm đã nhé!");
       return;
     }
-    const task = makeTask(name, "custom", Math.max(1, minutes), targetDate, {
+    const task = makeTask(name, "custom", timed ? Math.max(1, minutes) : 0, targetDate, {
       ...(pinned ? { pinned: true } : {}),
       ...(remindAt ? { remindAt } : {}),
       priority,
@@ -115,17 +120,40 @@ export const ChoresTab: React.FC = () => {
               onChange={(e) => setTitle(e.target.value)}
             />
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">Phút</label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={600}
-                  value={minutes}
-                  onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))}
-                />
-              </div>
+            <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-muted/30 p-1 w-fit">
+              {[
+                { v: false, l: "✓ Chỉ tick xong" },
+                { v: true, l: "⏱ Có bấm giờ" },
+              ].map((o) => (
+                <button
+                  key={o.l}
+                  type="button"
+                  aria-pressed={timed === o.v}
+                  onClick={() => setTimed(o.v)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    timed === o.v
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {o.l}
+                </button>
+              ))}
+            </div>
+
+            <div className={`grid gap-2 ${timed ? "grid-cols-3" : "grid-cols-2"}`}>
+              {timed && (
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-muted-foreground">Phút</label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={600}
+                    value={minutes}
+                    onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))}
+                  />
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground">⏰ Nhắc</label>
                 <Input type="time" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
@@ -166,11 +194,12 @@ export const ChoresTab: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setTitle(p.title);
-                    setMinutes(p.minutes);
+                    setTimed(p.minutes > 0);
+                    if (p.minutes > 0) setMinutes(p.minutes);
                   }}
                   className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
                 >
-                  {p.title} ({p.minutes}p)
+                  {p.title}{p.minutes > 0 ? ` (${p.minutes}p)` : ""}
                 </button>
               ))}
             </div>
