@@ -3,8 +3,11 @@ import { useTracker } from "@/lib/tracker/store";
 import {
   WORKOUT_PRESETS,
   calculateWorkoutStats,
+  workoutXp,
   type WorkoutCategory,
+  type WorkoutEntry,
 } from "@/lib/tracker/workout";
+import { WorkoutSessionCard, useWorkoutDraft, CATEGORY_LABEL } from "./WorkoutSessionCard";
 import { logWorkout, deleteWorkout, dateStr } from "@/lib/tracker/model";
 import {
   Dumbbell,
@@ -18,6 +21,7 @@ import {
   Sparkles,
   CheckCircle2,
   CalendarCheck,
+  ListOrdered,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -25,6 +29,7 @@ export const FitnessTab: React.FC = () => {
   const { data, update } = useTracker();
   const workouts = data.workouts ?? [];
   const stats = calculateWorkoutStats(workouts);
+  const { draft, setDraft, addExercise } = useWorkoutDraft();
 
   // Form State - chỉ tính thời gian tập thực tế (minutes), không nhân hiệp hay reps
   const [title, setTitle] = useState("");
@@ -71,7 +76,7 @@ export const FitnessTab: React.FC = () => {
     const parsedReps = reps.trim() && !Number.isNaN(Number(reps)) && Number(reps) > 0 ? Number(reps) : undefined;
     const parsedWeight = weightKg.trim() && !Number.isNaN(Number(weightKg)) && Number(weightKg) > 0 ? Number(weightKg) : undefined;
 
-    let earnedXp = 0;
+    const earnedXp = workoutXp(durationMin);
 
     update((prev) => {
       const res = logWorkout(prev, {
@@ -84,7 +89,6 @@ export const FitnessTab: React.FC = () => {
         date: dateStr(),
         notes: notes.trim() || undefined,
       });
-      earnedXp = res.xpEarned;
       return res.data;
     });
 
@@ -98,6 +102,24 @@ export const FitnessTab: React.FC = () => {
       setIsTimerRunning(false);
       setTimerSeconds(0);
     }
+  };
+
+  const handleAddToSession = () => {
+    const finalTitle = title.trim();
+    if (!finalTitle) {
+      toast.error("Nhập tên bài hoặc chọn bài gợi ý trước đã!");
+      return;
+    }
+    const n = (v: string) => (v.trim() && Number(v) > 0 ? Number(v) : undefined);
+    addExercise({
+      title: finalTitle,
+      category,
+      minutes: Math.max(1, Math.round(Number(minutes) || 1)),
+      sets: n(sets),
+      reps: n(reps),
+      weightKg: n(weightKg),
+    });
+    toast.success(`Đã thêm "${finalTitle}" vào chuỗi buổi tập`);
   };
 
   const handleFinishLiveTimer = () => {
@@ -115,6 +137,75 @@ export const FitnessTab: React.FC = () => {
     if (window.confirm(`Bạn có chắc muốn xóa lịch sử bài tập "${name}"?`)) {
       update((prev) => deleteWorkout(prev, id));
       toast.success("Đã xóa bản ghi tập luyện");
+    }
+  };
+
+  const renderRow = (w: WorkoutEntry) => (
+              <div
+                key={w.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-foreground">{w.title}</span>
+                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
+                      {CATEGORY_LABEL[w.category] ?? w.category}
+                    </span>
+                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                      +{w.xpEarned} XP
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+                    <span>{w.date}</span>
+                    <span className="font-medium text-foreground">• {w.minutes} phút tập</span>
+                    {w.sets && w.reps && (
+                      <span className="text-muted-foreground/80">• ({w.sets} hiệp × {w.reps} reps)</span>
+                    )}
+                    {w.weightKg && <span>• Tạ {w.weightKg} kg</span>}
+                    {w.notes && <span className="italic text-foreground/80">"{w.notes}"</span>}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(w.id, w.title)}
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    title="Xóa bài tập này"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+  );
+
+  type HistoryGroup =
+    | { kind: "single"; entry: WorkoutEntry }
+    | { kind: "session"; id: string; name: string; date: string; entries: WorkoutEntry[]; minutes: number; xp: number };
+  const historyGroups: HistoryGroup[] = [];
+  {
+    const seen = new Map<string, Extract<HistoryGroup, { kind: "session" }>>();
+    for (const w of workouts.slice(0, 60)) {
+      if (!w.sessionId) {
+        historyGroups.push({ kind: "single", entry: w });
+        continue;
+      }
+      let g = seen.get(w.sessionId);
+      if (!g) {
+        g = { kind: "session", id: w.sessionId, name: w.sessionName || "Buổi tập", date: w.date, entries: [], minutes: 0, xp: 0 };
+        seen.set(w.sessionId, g);
+        historyGroups.push(g);
+      }
+      g.entries.push(w);
+      g.minutes += w.minutes;
+      g.xp += w.xpEarned;
+    }
+  }
+
+  const handleDeleteSession = (sessionId: string, name: string) => {
+    if (window.confirm(`Xóa toàn bộ buổi "${name}" khỏi nhật ký?`)) {
+      update((prev) => ({ ...prev, workouts: (prev.workouts ?? []).filter((w) => w.sessionId !== sessionId) }));
+      toast.success("Đã xóa buổi tập");
     }
   };
 
@@ -204,6 +295,8 @@ export const FitnessTab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Logging Form & Presets (7 cols) */}
         <div className="lg:col-span-7 space-y-5">
+          <WorkoutSessionCard draft={draft} setDraft={setDraft} />
+
           {/* Quick Presets */}
           <div className="rounded-2xl border border-border/60 bg-card/40 p-4 sm:p-5 shadow-sm">
             <h3 className="text-sm font-semibold mb-3 flex items-center gap-2 text-foreground">
@@ -339,7 +432,17 @@ export const FitnessTab: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleAddToSession}
+                disabled={draft.guided}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-border bg-background font-semibold text-sm text-foreground hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                title={draft.guided ? "Đang tập theo chuỗi" : "Thêm bài này vào chuỗi buổi tập"}
+              >
+                <Plus className="w-4 h-4" />
+                Thêm vào chuỗi
+              </button>
               <button
                 type="submit"
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center justify-center gap-2"
@@ -436,44 +539,33 @@ export const FitnessTab: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y divide-border/60">
-            {workouts.slice(0, 30).map((w) => (
-              <div
-                key={w.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-foreground">{w.title}</span>
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
-                      {w.category}
-                    </span>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                      +{w.xpEarned} XP
-                    </span>
+            {historyGroups.map((g) =>
+              g.kind === "single" ? (
+                renderRow(g.entry)
+              ) : (
+                <div key={g.id} className="py-3 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ListOrdered className="w-4 h-4 text-primary" />
+                      <span className="font-bold text-sm text-foreground">{g.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {g.date} • {g.entries.length} bài • <b className="text-foreground">{g.minutes} phút</b>
+                      </span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">+{g.xp} XP</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSession(g.id, g.name)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      title="Xóa cả buổi này"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
-                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
-                    <span>{w.date}</span>
-                    <span className="font-medium text-foreground">• {w.minutes} phút tập</span>
-                    {w.sets && w.reps && (
-                      <span className="text-muted-foreground/80">• ({w.sets} hiệp × {w.reps} reps)</span>
-                    )}
-                    {w.weightKg && <span>• Tạ {w.weightKg} kg</span>}
-                    {w.notes && <span className="italic text-foreground/80">"{w.notes}"</span>}
-                  </div>
+                  <div className="ml-4 border-l-2 border-primary/20 pl-2">{g.entries.map((w) => renderRow(w))}</div>
                 </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(w.id, w.title)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                    title="Xóa bài tập này"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         )}
       </div>

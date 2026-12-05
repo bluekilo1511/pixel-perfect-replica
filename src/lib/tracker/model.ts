@@ -92,7 +92,7 @@ import {
 } from "./templates";
 import { normalizeFlashcards, type Flashcard } from "./flashcards";
 import { normalizeMindmaps, type Mindmap } from "./mindmap";
-import { normalizeWorkouts, type WorkoutEntry } from "./workout";
+import { normalizeWorkouts, normalizeRoutines, workoutXp, type WorkoutEntry, type WorkoutRoutine, type RoutineExercise } from "./workout";
 import { normalizeMeditations, type MeditationEntry } from "./meditation";
 import {
   defaultStudyRewards,
@@ -408,6 +408,7 @@ export interface AppData {
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
   workouts?: WorkoutEntry[];
+  workoutRoutines?: WorkoutRoutine[];
   meditations?: MeditationEntry[];
   [extra: string]: unknown;
 }
@@ -551,6 +552,7 @@ export function defaultData(): AppData {
     specialDays: [...DEFAULT_SPECIAL_DAYS],
     shootingStar: defaultShootingStar(),
     workouts: [],
+    workoutRoutines: [],
     meditations: [],
   };
 }
@@ -971,6 +973,7 @@ export function migrate(raw: unknown): AppData {
     journal: normalizeJournal(r.journal),
     petLog: normalizePetLog(r.petLog),
     workouts: normalizeWorkouts(r.workouts),
+    workoutRoutines: normalizeRoutines(r.workoutRoutines),
     meditations: normalizeMeditations(r.meditations),
     ...(typeof r.lastPetReview === "string" ? { lastPetReview: r.lastPetReview } : {}),
     ...(typeof r.ownerName === "string" && r.ownerName.trim()
@@ -2578,7 +2581,7 @@ export function logWorkout(
   data: AppData,
   input: Omit<WorkoutEntry, "id" | "completedAt" | "xpEarned">,
 ): { data: AppData; xpEarned: number } {
-  const xpEarned = Math.max(15, Math.min(120, Math.round(input.minutes * 2)));
+  const xpEarned = workoutXp(input.minutes);
   const coinEarned = Math.max(2, Math.min(20, Math.round(input.minutes / 5)));
   const completedAt = new Date().toISOString();
   const newEntry: WorkoutEntry = {
@@ -2636,6 +2639,76 @@ export function logWorkout(
   };
 
   return { data: next, xpEarned };
+}
+
+/** Một bài đã tập trong buổi: minutes = phút tập thực tế. */
+export type SessionExerciseInput = RoutineExercise & { notes?: string | undefined };
+
+/**
+ * Lưu cả một buổi tập gồm nhiều bài. Mỗi bài thành một WorkoutEntry riêng
+ * (cùng sessionId) để thống kê theo bài, còn lịch sử & "số buổi" gộp theo buổi.
+ */
+export function logWorkoutSession(
+  data: AppData,
+  sessionName: string,
+  exercises: SessionExerciseInput[],
+  date: string = dateStr(),
+): { data: AppData; xpEarned: number; minutes: number; count: number } {
+  const valid = exercises.filter((e) => e.title.trim() && e.minutes > 0);
+  const sessionId = uid("wss");
+  const name = sessionName.trim().slice(0, 60) || "Buổi tập";
+  let next = data;
+  let xp = 0;
+  let minutes = 0;
+  // logWorkout chèn bài mới lên đầu danh sách → lưu ngược để bài đầu chuỗi nằm trên cùng.
+  for (const e of [...valid].reverse()) {
+    const res = logWorkout(next, {
+      title: e.title.trim(),
+      category: e.category,
+      minutes: Math.max(1, Math.round(e.minutes)),
+      sets: e.sets,
+      reps: e.reps,
+      weightKg: e.weightKg,
+      date,
+      notes: e.notes,
+      sessionId,
+      sessionName: name,
+    });
+    next = res.data;
+    xp += res.xpEarned;
+    minutes += Math.max(1, Math.round(e.minutes));
+  }
+  return { data: next, xpEarned: xp, minutes, count: valid.length };
+}
+
+export function saveWorkoutRoutine(
+  data: AppData,
+  name: string,
+  exercises: RoutineExercise[],
+  id?: string,
+): AppData {
+  const routines = data.workoutRoutines ?? [];
+  const clean = normalizeRoutines([{ id: id ?? uid("rtn"), name, exercises, createdAt: new Date().toISOString() }])[0];
+  if (!clean) return data;
+  const exists = routines.some((r) => r.id === clean.id);
+  return {
+    ...data,
+    workoutRoutines: exists
+      ? routines.map((r) => (r.id === clean.id ? { ...clean, createdAt: r.createdAt, lastUsedAt: r.lastUsedAt } : r))
+      : [clean, ...routines].slice(0, 50),
+  };
+}
+
+export function deleteWorkoutRoutine(data: AppData, id: string): AppData {
+  return { ...data, workoutRoutines: (data.workoutRoutines ?? []).filter((r) => r.id !== id) };
+}
+
+export function touchWorkoutRoutine(data: AppData, id: string): AppData {
+  const now = new Date().toISOString();
+  return {
+    ...data,
+    workoutRoutines: (data.workoutRoutines ?? []).map((r) => (r.id === id ? { ...r, lastUsedAt: now } : r)),
+  };
 }
 
 export function deleteWorkout(data: AppData, id: string): AppData {
