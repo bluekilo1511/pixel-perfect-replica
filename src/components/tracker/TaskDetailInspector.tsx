@@ -11,10 +11,10 @@ import {
   removeSubtask,
   setTaskEisenhower,
   setTaskNotes,
-  setTaskPriority,
+  syncedPriority,
+  QUADRANT_PRIORITY,
   toggleSubtask,
   type EisenhowerQuadrant,
-  type PriorityLevel,
 } from "@/lib/tracker/model";
 import { pinTaskAsWeekGoal } from "@/lib/tracker/goals";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,6 @@ interface Props {
   onClose: () => void;
 }
 
-const PRIORITIES: PriorityLevel[] = ["p1", "p2", "p3", "p4"];
 const QUADRANTS: EisenhowerQuadrant[] = ["do_first", "schedule", "delegate", "dont_do"];
 
 export function TaskDetailInspector({ taskId, onClose }: Props) {
@@ -62,6 +61,7 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
     ? (timer?.remaining ?? task.remainingSeconds) || task.minutes * 60
     : task.remainingSeconds || task.minutes * 60;
   const quadrant = deduceEisenhower(task, data.exams);
+  const explicitQuadrant = syncedPriority(task.priority, task.eisenhower).eisenhower;
   const subtasks = task.subtasks ?? [];
   const completedSubs = subtasks.filter((s) => s.completed).length;
   const subPercent = subtasks.length > 0 ? Math.round((completedSubs / subtasks.length) * 100) : 0;
@@ -144,28 +144,45 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
           </div>
         </div>
 
-        {/* Priority Selector */}
+        {/* Priority = Eisenhower quadrant (one choice) */}
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Mức độ ưu tiên</label>
-          <div className="grid grid-cols-4 gap-1">
-            {PRIORITIES.map((p) => {
-              const active = task.priority === p;
-              const meta = PRIORITY_META[p];
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-muted-foreground">
+              Mức độ ưu tiên · Ma trận Eisenhower
+            </label>
+            {!explicitQuadrant && (
+              <span className="text-[10px] text-muted-foreground">
+                Đang tự đoán: {EISENHOWER_META[quadrant].badge}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {QUADRANTS.map((q) => {
+              const active = explicitQuadrant === q;
+              const guessed = !explicitQuadrant && quadrant === q;
+              const meta = EISENHOWER_META[q];
+              const prio = QUADRANT_PRIORITY[q];
               return (
                 <button
-                  key={p}
+                  key={q}
                   type="button"
-                  onClick={() => update((d) => setTaskPriority(d, task.id, active ? undefined : p))}
-                  className={`flex flex-col items-center rounded-lg border py-1.5 text-xs transition ${
+                  disabled={locked}
+                  onClick={() => update((d) => setTaskEisenhower(d, task.id, active ? undefined : q))}
+                  title={active ? "Bấm lần nữa để bỏ chọn (app tự đoán)" : meta.label}
+                  className={`flex flex-col rounded-lg border p-2 text-left text-xs transition disabled:opacity-50 ${
                     active
-                      ? `${meta.badgeClass} ring-1 ring-primary/40`
-                      : "border-border/60 hover:bg-muted/50"
+                      ? `${meta.colorClass} ${meta.borderClass} font-semibold ring-1 ring-primary/30`
+                      : guessed
+                        ? `${meta.borderClass} border-dashed hover:bg-muted/40`
+                        : "border-border/60 hover:bg-muted/40"
                   }`}
                 >
-                  <span className="font-bold">{meta.short}</span>
-                  <span className="text-[10px] opacity-75">
-                    {p === "p1" ? "Khẩn" : p === "p2" ? "Cao" : p === "p3" ? "Vừa" : "Thấp"}
+                  <span className="flex items-center justify-between gap-1 font-bold">
+                    <span>{meta.badge}</span>
+                    <span className="text-[10px] font-semibold opacity-70">{PRIORITY_META[prio].short}</span>
                   </span>
+                  <span className="text-[10px] opacity-80">{meta.sub}</span>
+                  <span className="text-[9px] leading-tight opacity-60">{meta.label}</span>
                 </button>
               );
             })}
@@ -198,32 +215,6 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
             disabled={locked}
             className="w-full rounded-lg border border-border/80 bg-background px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-50"
           />
-        </div>
-
-        {/* Eisenhower Quadrant Selector */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Ma trận Eisenhower</label>
-          <div className="grid grid-cols-2 gap-1.5">
-            {QUADRANTS.map((q) => {
-              const active = quadrant === q;
-              const meta = EISENHOWER_META[q];
-              return (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => update((d) => setTaskEisenhower(d, task.id, q))}
-                  className={`flex flex-col rounded-lg border p-2 text-left text-xs transition ${
-                    active
-                      ? `${meta.colorClass} ${meta.borderClass} font-semibold ring-1 ring-primary/30`
-                      : "border-border/60 hover:bg-muted/40"
-                  }`}
-                >
-                  <span className="font-bold">{meta.badge}</span>
-                  <span className="text-[10px] opacity-80">{meta.sub}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Subtasks Checklist */}

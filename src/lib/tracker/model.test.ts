@@ -862,3 +862,26 @@ describe("hub classification (Học tập vs Việc vặt)", () => {
     cases.forEach((c) => expect(_isStudy(c)).toBe(!_isChore(c)));
   });
 });
+
+import { setTaskEisenhower as _setQ, setTaskPriority as _setP, syncedPriority as _sync } from "./model";
+describe("priority = Eisenhower quadrant", () => {
+  it("keeps both in sync whichever is set", () => {
+    let d = defaultData();
+    const t = makeTask("Ôn thi", "pomodoro", 25, d.updatedAt.slice(0, 10));
+    d = { ...d, tasks: [t] };
+    d = _setP(d, t.id, "p3");
+    expect(d.tasks[0]).toMatchObject({ priority: "p3", eisenhower: "delegate" });
+    d = _setQ(d, t.id, "do_first");
+    expect(d.tasks[0]).toMatchObject({ priority: "p1", eisenhower: "do_first" });
+    d = _setQ(d, t.id, undefined);
+    expect(d.tasks[0]?.priority).toBeUndefined();
+    expect(d.tasks[0]?.eisenhower).toBeUndefined();
+  });
+  it("heals conflicting old data on load (quadrant wins)", () => {
+    expect(_sync("p2", "delegate")).toEqual({ priority: "p3", eisenhower: "delegate" });
+    expect(_sync("p4", undefined)).toEqual({ priority: "p4", eisenhower: "dont_do" });
+    const t = { ...makeTask("x", "custom", 10, "2026-12-06"), priority: "p2", eisenhower: "delegate" };
+    const m = migrate({ ...defaultData(), tasks: [t] });
+    expect(m.tasks[0]).toMatchObject({ priority: "p3", eisenhower: "delegate" });
+  });
+});

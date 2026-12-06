@@ -183,6 +183,20 @@ export const EISENHOWER_META: Record<
   },
 };
 
+/** Priority and Eisenhower quadrant are one choice: P1↔Q1, P2↔Q2, P3↔Q3, P4↔Q4. */
+export const PRIORITY_QUADRANT: Record<PriorityLevel, EisenhowerQuadrant> = {
+  p1: "do_first",
+  p2: "schedule",
+  p3: "delegate",
+  p4: "dont_do",
+};
+export const QUADRANT_PRIORITY: Record<EisenhowerQuadrant, PriorityLevel> = {
+  do_first: "p1",
+  schedule: "p2",
+  delegate: "p3",
+  dont_do: "p4",
+};
+
 export interface Subtask {
   id: string;
   title: string;
@@ -745,12 +759,7 @@ export function migrate(raw: unknown): AppData {
       rewardClaimed: t.rewardClaimed ?? isCompleted,
       ...(isCompleted && plannedMinutes ? { plannedMinutes } : {}),
       emoji: normalizeTemplateEmoji(t.emoji),
-      priority: ["p1", "p2", "p3", "p4"].includes(String(t.priority))
-        ? (t.priority as PriorityLevel)
-        : undefined,
-      eisenhower: ["do_first", "schedule", "delegate", "dont_do"].includes(String(t.eisenhower))
-        ? (t.eisenhower as EisenhowerQuadrant)
-        : undefined,
+      ...syncedPriority(t.priority, t.eisenhower),
       subtasks: Array.isArray(t.subtasks)
         ? (t.subtasks as unknown[])
             .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
@@ -1475,12 +1484,14 @@ export function editTask(
         if (remindAt) next.remindAt = remindAt;
         else delete next.remindAt;
       }
-      if (patch.priority !== undefined) {
-        if (patch.priority) next.priority = patch.priority;
+      if (patch.priority !== undefined || patch.eisenhower !== undefined) {
+        const synced =
+          patch.eisenhower !== undefined
+            ? syncedPriority(undefined, patch.eisenhower)
+            : syncedPriority(patch.priority, undefined);
+        if (synced.priority) next.priority = synced.priority;
         else delete next.priority;
-      }
-      if (patch.eisenhower !== undefined) {
-        if (patch.eisenhower) next.eisenhower = patch.eisenhower;
+        if (synced.eisenhower) next.eisenhower = synced.eisenhower;
         else delete next.eisenhower;
       }
       if (patch.notes !== undefined) {
@@ -2563,6 +2574,20 @@ export function removeSubtask(data: AppData, taskId: string, subtaskId: string):
   };
 }
 
+/** Normalizes priority + quadrant so they always agree (the quadrant wins on conflict). */
+export function syncedPriority(
+  priority: unknown,
+  eisenhower: unknown,
+): { priority: PriorityLevel | undefined; eisenhower: EisenhowerQuadrant | undefined } {
+  const q = ["do_first", "schedule", "delegate", "dont_do"].includes(String(eisenhower))
+    ? (eisenhower as EisenhowerQuadrant)
+    : undefined;
+  const p = ["p1", "p2", "p3", "p4"].includes(String(priority)) ? (priority as PriorityLevel) : undefined;
+  if (q) return { priority: QUADRANT_PRIORITY[q], eisenhower: q };
+  if (p) return { priority: p, eisenhower: PRIORITY_QUADRANT[p] };
+  return { priority: undefined, eisenhower: undefined };
+}
+
 export function setTaskPriority(
   data: AppData,
   taskId: string,
@@ -2573,8 +2598,13 @@ export function setTaskPriority(
     tasks: data.tasks.map((t) => {
       if (t.id !== taskId) return t;
       const next = { ...t };
-      if (priority) next.priority = priority;
-      else delete next.priority;
+      if (priority) {
+        next.priority = priority;
+        next.eisenhower = PRIORITY_QUADRANT[priority];
+      } else {
+        delete next.priority;
+        delete next.eisenhower;
+      }
       return next;
     }),
   };
@@ -2590,8 +2620,13 @@ export function setTaskEisenhower(
     tasks: data.tasks.map((t) => {
       if (t.id !== taskId) return t;
       const next = { ...t };
-      if (quadrant) next.eisenhower = quadrant;
-      else delete next.eisenhower;
+      if (quadrant) {
+        next.eisenhower = quadrant;
+        next.priority = QUADRANT_PRIORITY[quadrant];
+      } else {
+        delete next.eisenhower;
+        delete next.priority;
+      }
       return next;
     }),
   };
