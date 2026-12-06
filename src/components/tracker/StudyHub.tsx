@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { SubjectOptions } from "./SubjectOptions";
+import { isCap2Subdiscipline } from "@/lib/tracker/combos";
 import { useTracker } from "@/lib/tracker/store";
 import {
   addSubject,
@@ -94,7 +96,8 @@ function StudyTasks() {
     const subj = subject === NEW_SUBJECT ? newSubject.trim() : subject;
     update((d) => {
       let next = d;
-      if (subj && !next.subjects.includes(subj)) next = addSubject(next, subj) ?? next;
+      // Môn lẻ của KHTN / LS&ĐL không tạo môn mới trong sổ điểm (điểm nằm ở bảng tổ hợp).
+      if (subj && !next.subjects.includes(subj) && !isCap2Subdiscipline(subj)) next = addSubject(next, subj) ?? next;
       const task = makeTask(name, "pomodoro", Math.max(5, minutes), targetDate, {
         ...(subj ? { subject: subj } : {}),
         ...(pinned ? { pinned: true } : {}),
@@ -216,11 +219,7 @@ function StudyTasks() {
                   aria-label="Môn học"
                 >
                   <option value="">Chung / Tự học</option>
-                  {subjectOptions.map((s) => (
-                    <option key={s} value={s}>
-                      📘 {s}
-                    </option>
-                  ))}
+                  <SubjectOptions subjects={subjectOptions} prefix="📘 " />
                   <option value={NEW_SUBJECT}>➕ Môn mới…</option>
                 </select>
                 {subject === NEW_SUBJECT && (

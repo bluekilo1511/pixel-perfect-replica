@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
+import { SubjectOptions } from "./SubjectOptions";
 import { useTracker } from "@/lib/tracker/store";
-import { KIND_META, uid, type Slot, type TaskKind } from "@/lib/tracker/model";
+import { KIND_META, PICKABLE_KINDS, uid, type Slot, type TaskKind } from "@/lib/tracker/model";
 import { TimetableQuickImport } from "./TimetableQuickImport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -269,7 +270,7 @@ function SlotDialog({
           <div>
             <Label className="mb-2 block">Gán nhanh nhiệm vụ</Label>
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(KIND_META) as TaskKind[]).map((k) => (
+              {PICKABLE_KINDS.map((k) => (
                 <Button
                   key={k}
                   type="button"
@@ -317,11 +318,7 @@ function SlotDialog({
                 title="Gắn tiết này với một môn học để task tự sinh mang đúng môn"
               >
                 <option value="">— không gắn —</option>
-                {subjects.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
+                <SubjectOptions subjects={subjects} current={slot.mon} />
               </select>
               <p className="mt-1 text-xs text-muted-foreground">
                 Task tự sinh và “Ôn: …” sẽ mang môn này để nối với sổ điểm, biểu đồ.

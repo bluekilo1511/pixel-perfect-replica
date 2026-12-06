@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
-import { KIND_META, uid, type Slot, type TaskKind } from "@/lib/tracker/model";
+import { KIND_META, PICKABLE_KINDS, uid, type Slot, type TaskKind } from "@/lib/tracker/model";
 import { buildIcs } from "@/lib/tracker/ics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -214,7 +214,7 @@ function SlotDialog({
           <div>
             <Label className="mb-2 block">Gán nhanh</Label>
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(KIND_META) as TaskKind[]).map((k) => (
+              {PICKABLE_KINDS.map((k) => (
                 <Button
                   key={k}
                   type="button"

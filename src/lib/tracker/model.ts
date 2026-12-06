@@ -19,7 +19,7 @@ import {
   type StreakState,
 } from "./gamify";
 import { defaultMarket, type MarketState } from "./market";
-import { normalizeSubjectCombos, removeSubjectFromCombos } from "./combos";
+import { normalizeSubjectCombos, removeSubjectFromCombos, studySubjectOptionGroups } from "./combos";
 import { DEFAULT_ZODIAC_ID, isValidZodiacId } from "./zodiac";
 import { DEFAULT_SPECIAL_DAYS, normalizeSpecialDays, type SpecialDay } from "./specialDays";
 import { defaultShootingStar, normalizeShootingStar, type ShootingStarState } from "./shootingStar";
@@ -425,6 +425,10 @@ export const DAY_LABELS = [
 export const WATER_GOAL = 8;
 export const EXERCISE_SESSIONS = 3;
 export const POMODORO_PRESETS = [15, 25, 50] as const;
+
+/** Loại task cho người dùng chọn. "water"/"exercise" chỉ còn để đọc dữ liệu cũ —
+ * thể dục đã có tab riêng. */
+export const PICKABLE_KINDS: TaskKind[] = ["pomodoro", "custom"];
 
 export const KIND_META: Record<TaskKind, { emoji: string; label: string; minutes: number }> = {
   water: { emoji: "💧", label: "Uống nước", minutes: 0 },
@@ -2396,7 +2400,12 @@ export function setTaskSubject(
 ): AppData | null {
   const task = data.tasks.find((t) => t.id === taskId);
   if (!task || task.completed || task.rewardClaimed) return null;
-  const tag = subject && data.subjects.includes(subject) ? subject : undefined;
+  const tag =
+    subject &&
+    (data.subjects.includes(subject) ||
+      studySubjectOptionGroups(data.subjects).some((g) => g.options.some((o) => o.value === subject)))
+      ? subject
+      : undefined;
   return {
     ...data,
     tasks: data.tasks.map((t) => {

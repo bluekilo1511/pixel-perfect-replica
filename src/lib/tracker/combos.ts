@@ -515,3 +515,49 @@ export function mergeAllCap2(
   }
   return current;
 }
+
+
+// ---------------------------------------------------------------------------
+// Subject pickers: môn tổ hợp kèm môn lẻ bên trong
+// ---------------------------------------------------------------------------
+
+export interface SubjectOption {
+  value: string;
+  label: string;
+}
+export interface SubjectOptionGroup {
+  /** null = các môn thường (không nằm trong nhóm) */
+  label: string | null;
+  options: SubjectOption[];
+}
+
+/**
+ * Danh sách chọn môn cho task / tiết học: môn thường như cũ, còn KHTN và LS&ĐL
+ * thành một nhóm gồm chính môn tổ hợp + các môn lẻ (Lí, Hóa, Sinh / Sử, Địa)
+ * để học & đếm giờ theo môn lẻ, còn sổ điểm vẫn dùng bảng tổ hợp.
+ */
+export function studySubjectOptionGroups(subjects: string[]): SubjectOptionGroup[] {
+  const singles: SubjectOption[] = [];
+  const groups: SubjectOptionGroup[] = [];
+  const parentsPresent = new Set(
+    subjects.map((s) => matchCap2Config(s)?.key).filter((k): k is "KHTN" | "LSDL" => !!k),
+  );
+  for (const s of subjects) {
+    const cfg = matchCap2Config(s);
+    if (cfg) {
+      const options: SubjectOption[] = [{ value: s, label: `${s} (chung)` }];
+      for (const sub of cfg.subDisciplines) {
+        if (sub.short === "Chung") continue;
+        const existing = subjects.find((x) => getCap2ParentConfig(x)?.sub.name === sub.name);
+        const value = existing ?? sub.name;
+        options.push({ value, label: `${sub.badge.split(" ")[0]} ${value}` });
+      }
+      groups.push({ label: s, options });
+      continue;
+    }
+    const parent = getCap2ParentConfig(s);
+    if (parent && parentsPresent.has(parent.config.key)) continue; // đã nằm trong nhóm tổ hợp
+    singles.push({ value: s, label: s });
+  }
+  return [{ label: null, options: singles }, ...groups];
+}

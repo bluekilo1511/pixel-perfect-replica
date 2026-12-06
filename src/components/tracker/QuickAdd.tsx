@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
-import { dateStr, KIND_META, makeTask, PRIORITY_META, type TaskKind } from "@/lib/tracker/model";
+import { dateStr, KIND_META, PICKABLE_KINDS, makeTask, PRIORITY_META, type TaskKind } from "@/lib/tracker/model";
 import { parseQuickAdd } from "@/lib/tracker/quickAdd";
 import { matchSubject } from "@/lib/tracker/tkb";
 import { shiftDate } from "@/lib/tracker/gamify";
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-const KINDS: TaskKind[] = ["pomodoro", "exercise", "custom"];
+const KINDS: TaskKind[] = PICKABLE_KINDS;
 
 /** Ctrl/Cmd+K opens a quick-add with natural-language parsing from anywhere on the page. */
 export function QuickAdd() {

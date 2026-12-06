@@ -1,4 +1,5 @@
 import { CompleteTaskDialog } from "./CompleteTaskDialog";
+import { SubjectOptions } from "./SubjectOptions";
 import { AdjustDurationDialog } from "./AdjustDurationDialog";
 import { useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
@@ -23,6 +24,7 @@ import {
   editTask,
   setTaskSubject,
   KIND_META,
+  PICKABLE_KINDS,
   makeTask,
   removeExam,
   removeTemplate,
@@ -230,7 +232,7 @@ export function TaskRow({ task }: { task: Task }) {
             aria-label="Loại nhiệm vụ"
           >
             {(Object.keys(KIND_META) as TaskKind[])
-              .filter((k) => k !== "water")
+              .filter((k) => PICKABLE_KINDS.includes(k) || k === draft.kind)
               .map((k) => (
                 <option key={k} value={k}>
                   {KIND_META[k].emoji} {KIND_META[k].label}
@@ -266,11 +268,7 @@ export function TaskRow({ task }: { task: Task }) {
             aria-label="Môn học"
           >
             <option value="">— môn? —</option>
-            {data.subjects.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
+            <SubjectOptions subjects={data.subjects} current={draft.subject} />
           </select>
           <Button size="sm" onClick={saveEdit}>
             💾 Lưu
@@ -614,11 +612,7 @@ function ExamForm({
         title="Gắn kỳ thi với một môn học (tùy chọn) — việc ôn sẽ mang đúng môn"
       >
         <option value="">— gắn môn? —</option>
-        {subjects.map((m) => (
-          <option key={m} value={m}>
-            {m}
-          </option>
-        ))}
+        <SubjectOptions subjects={subjects} current={draft.mon} />
       </select>
       <select
         className="h-9 rounded-md border border-input bg-popover px-2 text-sm"
@@ -1063,8 +1057,7 @@ function AddTask() {
         title="Loại có sẵn hoặc mẫu bạn đã lưu"
       >
         <optgroup label="Loại có sẵn">
-          {(Object.keys(KIND_META) as TaskKind[])
-            .filter((k) => k !== "water")
+          {PICKABLE_KINDS
             .map((k) => (
               <option key={k} value={k}>
                 {KIND_META[k].emoji} {KIND_META[k].label}
@@ -1099,11 +1092,7 @@ function AddTask() {
           title="Gắn nhiệm vụ với một môn (tuỳ chọn)"
         >
           <option value="">Môn: tự ghép theo tên</option>
-          {data.subjects.map((sub) => (
-            <option key={sub} value={sub}>
-              📘 {sub}
-            </option>
-          ))}
+          <SubjectOptions subjects={data.subjects} prefix="📘 " />
         </select>
       )}
       {upcoming.length > 0 && (

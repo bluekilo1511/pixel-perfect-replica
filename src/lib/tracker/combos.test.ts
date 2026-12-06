@@ -222,3 +222,18 @@ describe("Cấp 2 (THCS) combination subjects", () => {
     expect(lsdlGrades[0]?.title).toBe("Miệng (Sử)");
   });
 });
+
+import { studySubjectOptionGroups as __groups } from "./combos";
+describe("studySubjectOptionGroups", () => {
+  it("lists component subjects under KHTN and LS&ĐL", () => {
+    const g = __groups(["Toán", "KHTN", "LS&ĐL", "Ngữ Văn"]);
+    expect(g[0]!.options.map((o) => o.value)).toEqual(["Toán", "Ngữ Văn"]);
+    expect(g[1]!.options.map((o) => o.value)).toEqual(["KHTN", "Vật lí", "Hoá học", "Sinh học"]);
+    expect(g[2]!.options.map((o) => o.value)).toEqual(["LS&ĐL", "Lịch sử", "Địa lí"]);
+  });
+  it("reuses existing component subject names and does not duplicate them", () => {
+    const g = __groups(["KHTN", "Hóa", "Địa lí"]);
+    expect(g[0]!.options.map((o) => o.value)).toEqual(["Địa lí"]);
+    expect(g[1]!.options.map((o) => o.value)).toContain("Hóa");
+  });
+});
