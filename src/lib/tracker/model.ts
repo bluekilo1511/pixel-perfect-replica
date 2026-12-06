@@ -19,7 +19,7 @@ import {
   type StreakState,
 } from "./gamify";
 import { defaultMarket, type MarketState } from "./market";
-import { normalizeSubjectCombos, removeSubjectFromCombos, studySubjectOptionGroups } from "./combos";
+import { normalizeSubjectCombos, removeSubjectFromCombos, resolveBoundSubject, studySubjectOptionGroups } from "./combos";
 import { DEFAULT_ZODIAC_ID, isValidZodiacId } from "./zodiac";
 import { DEFAULT_SPECIAL_DAYS, normalizeSpecialDays, type SpecialDay } from "./specialDays";
 import { defaultShootingStar, normalizeShootingStar, type ShootingStarState } from "./shootingStar";
@@ -868,7 +868,7 @@ export function migrate(raw: unknown): AppData {
   const questsRaw = obj(r.quests);
   const raidRaw = obj(r.raid);
   const dailyBossRaw = obj(r.dailyBoss);
-  return {
+  const out: AppData = {
     ...(rest as Partial<AppData>),
     app: "local-task-tracker-pro",
     version: 3,
@@ -959,7 +959,7 @@ export function migrate(raw: unknown): AppData {
               .map((x: string) => x.trim().slice(0, 24))
               .filter(Boolean),
           ),
-        ].slice(0, 12)
+        ].slice(0, SUBJECTS_MAX)
       : [],
     subjectCombos: normalizeSubjectCombos(obj(r.subjectCombos), r.subjects as string[]),
     weeklyGoal: {
@@ -984,6 +984,31 @@ export function migrate(raw: unknown): AppData {
       ? { ownerName: r.ownerName.trim().slice(0, 30) }
       : {}),
   };
+  return healPrepTaskSubjects(out);
+}
+
+/**
+ * Self-heal: "Ôn: …" tasks not yet done re-read their subject from the timetable
+ * slot they came from, so a bound môn lẻ (Vật lí, Lịch sử…) or a short title
+ * ("N.Văn") is tagged correctly instead of missing / showing the combo.
+ */
+export function healPrepTaskSubjects(data: AppData): AppData {
+  const slots = new Map<string, Slot>();
+  for (const day of data.timetable?.days ?? []) {
+    for (const s of day?.slots ?? []) slots.set(s.id, s);
+  }
+  if (!slots.size) return data;
+  let changed = false;
+  const tasks = data.tasks.map((t) => {
+    if (!t.prepSlotId || t.completed || t.rewardClaimed) return t;
+    const slot = slots.get(String(t.prepSlotId));
+    if (!slot) return t;
+    const subject = resolveBoundSubject(data.subjects, slot.mon, slot.title);
+    if (!subject || subject === t.subject) return t;
+    changed = true;
+    return { ...t, subject };
+  });
+  return changed ? { ...data, tasks } : data;
 }
 
 export const NOTES_MAX = 20;

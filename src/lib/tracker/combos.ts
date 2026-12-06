@@ -561,3 +561,72 @@ export function studySubjectOptionGroups(subjects: string[]): SubjectOptionGroup
   }
   return [{ label: null, options: singles }, ...groups];
 }
+
+// ---------------------------------------------------------------------------
+// Resolve a study subject from free text (slot title, bound "mon", task title)
+// ---------------------------------------------------------------------------
+
+const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
+const tokenize = (s: string) => norm(s).split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
+/** Tokens too generic to identify a subject on their own ("Tin học" ≠ "Hóa học"). */
+const GENERIC_TOKENS = new Set(["học", "hoc", "lí", "lý", "li", "ly", "và", "va", "&", "môn", "mon", "tiếng", "tieng"]);
+
+/**
+ * Finds which study subject a text refers to, among the user's subjects plus the
+ * Lí/Hóa/Sinh, Sử/Địa môn lẻ of KHTN / LS&ĐL (picker values). Order:
+ * exact name → môn lẻ ("KHTN (Hóa)" → Hoá học, "Sử" → Lịch sử) → môn tổ hợp alias
+ * ("LSĐL" → LS&ĐL) → contained name → key word ("N.Văn" → Ngữ văn, "T.Anh" → Tiếng Anh).
+ */
+export function resolveStudySubject(subjects: string[], text: string | undefined | null): string | undefined {
+  if (!text || !text.trim()) return undefined;
+  const t = norm(text);
+  const options = studySubjectOptionGroups(subjects).flatMap((g) => g.options.map((o) => o.value));
+  const pool = [...new Set([...subjects, ...options])];
+
+  const exact = pool.find((s) => norm(s) === t);
+  if (exact) return exact;
+
+  if (!t.includes("sinh hoạt") && !t.includes("sinh hoat")) {
+    for (const cfg of Object.values(CAP2_SUBJECT_CONFIGS)) {
+      const sub = detectSubDiscipline(cfg, t);
+      if (!sub || sub.short === "Chung") continue;
+      const existing = subjects
+        .filter((x) => getCap2ParentConfig(x)?.sub.name === sub.name)
+        .sort((a, b) => Number(t.includes(norm(b))) - Number(t.includes(norm(a))) || b.length - a.length)[0];
+      if (existing) return existing;
+      const viaOption = options.find((o) => getCap2ParentConfig(o)?.sub.name === sub.name);
+      if (viaOption) return viaOption;
+    }
+  }
+
+  const tokens = tokenize(t);
+  for (const cfg of Object.values(CAP2_SUBJECT_CONFIGS)) {
+    const hit =
+      matchCap2Config(t) === cfg ||
+      cfg.aliases.some((a) => (a.includes(" ") ? t.includes(a) : tokens.includes(a)));
+    if (!hit) continue;
+    const combo = subjects.find((s) => matchCap2Config(s)?.key === cfg.key);
+    if (combo) return combo;
+  }
+
+  const contained = [...subjects]
+    .sort((a, b) => b.length - a.length)
+    .find((s) => norm(s).length > 1 && t.includes(norm(s)) && !isCap2Subdiscipline(s));
+  if (contained) return contained;
+
+  for (const s of subjects) {
+    const keys = tokenize(s).filter((k) => !GENERIC_TOKENS.has(k) && k.length > 1);
+    if (keys.length && keys.some((k) => tokens.includes(k))) return s;
+  }
+  return undefined;
+}
+
+/** Subject of a timetable slot / exam: the bound "mon" wins (a môn lẻ such as Vật lí
+ * counts even though only KHTN is in the list); a stale binding falls back to the title. */
+export function resolveBoundSubject(
+  subjects: string[],
+  mon: string | undefined | null,
+  title: string | undefined | null,
+): string | undefined {
+  return resolveStudySubject(subjects, mon) ?? resolveStudySubject(subjects, title);
+}

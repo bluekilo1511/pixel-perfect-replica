@@ -12,6 +12,7 @@ import {
   type Task,
 } from "./model";
 import { shiftDate } from "./gamify";
+import { resolveBoundSubject, resolveStudySubject } from "./combos";
 import { daysUntil, type ExamEvent } from "./exams";
 
 export interface TkbDefaults {
@@ -222,21 +223,13 @@ export function tomorrowSlots(data: AppData, now = new Date()): Slot[] {
 /** Matches a study subject for a slot/prep title: exact name first, then any subject
  * name contained in the title (longest first, e.g. "KHTN (Hóa)" → subject "Hóa"). */
 export function matchSubject(data: AppData, title: string): string | undefined {
-  const lower = title.toLowerCase();
-  const exact = data.subjects.find((s) => s.toLowerCase() === lower);
-  if (exact) return exact;
-  const sorted = [...data.subjects].sort((a, b) => b.length - a.length);
-  return sorted.find((s) => s.length > 0 && lower.includes(s.toLowerCase()));
+  return resolveStudySubject(data.subjects, title);
 }
 
 /** Resolves the subject of a slot: the explicitly bound `mon` ("gắn môn") wins,
  * then title matching. Returns undefined when nothing matches a known subject. */
 export function slotSubject(data: AppData, slot: Slot): string | undefined {
-  if (slot.mon) {
-    const bound = data.subjects.find((s) => s.toLowerCase() === slot.mon!.toLowerCase());
-    if (bound) return bound;
-  }
-  return matchSubject(data, slot.title);
+  return resolveBoundSubject(data.subjects, slot.mon, slot.title);
 }
 
 /**
@@ -395,9 +388,7 @@ export function addExamPrepTasks(
   }
   const mins = Math.max(5, data.settings.pomodoroMinutes || 25);
   const count = Math.min(4, Math.max(1, Math.round(perDay)));
-  const subject = exam.mon
-    ? data.subjects.find((s) => s.toLowerCase() === exam.mon!.toLowerCase())
-    : undefined;
+  const subject = resolveBoundSubject(data.subjects, exam.mon, exam.name);
   const newTasks = Array.from({ length: count }, () =>
     makeTask(`Ôn thi: ${exam.name}`, "pomodoro", mins, today, {
       examId: exam.id,
