@@ -21,24 +21,88 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+const SESSION_KEY = "ppr:meditation-session";
+interface SavedSession {
+  technique: MeditationTechnique;
+  minutes: number;
+  endsAt: number | null;
+  remaining: number;
+  reflect?: boolean;
+  finishedMin?: number;
+}
+function loadSession(): SavedSession | null {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SESSION_KEY) : null;
+    if (!raw) return null;
+    const v = JSON.parse(raw) as SavedSession;
+    if (typeof v?.minutes !== "number" || v.minutes <= 0) return null;
+    // Phiên quá cũ (hơn 12 tiếng) thì bỏ.
+    if (v.endsAt && Date.now() - v.endsAt > 12 * 3600_000) return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+function saveSession(v: SavedSession) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
+}
+function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export const MeditationTab: React.FC = () => {
   const { data, update } = useTracker();
   const meditations = data.meditations ?? [];
   const stats = calculateMeditationStats(meditations);
 
-  // Meditation State
-  const [technique, setTechnique] = useState<MeditationTechnique>("box_breathing");
-  const [selectedMinutes, setSelectedMinutes] = useState(5);
-  const [isActive, setIsActive] = useState(false);
-  const [secondsRemaining, setSecondsRemaining] = useState(5 * 60);
+  // Phiên thiền được lưu vào localStorage theo mốc thời gian kết thúc, nên
+  // chuyển tab / bấm nhầm chỗ khác / reload đều không làm mất phiên.
+  const saved = useRef(loadSession()).current;
+  const [technique, setTechnique] = useState<MeditationTechnique>(saved?.technique ?? "box_breathing");
+  const [selectedMinutes, setSelectedMinutes] = useState(saved?.minutes ?? 5);
+  const [endsAt, setEndsAt] = useState<number | null>(
+    saved?.endsAt && saved.endsAt > Date.now() ? saved.endsAt : null,
+  );
+  const isActive = endsAt !== null;
+  const [secondsRemaining, setSecondsRemaining] = useState(() => {
+    if (!saved) return 5 * 60;
+    if (saved.endsAt) return Math.max(0, Math.ceil((saved.endsAt - Date.now()) / 1000));
+    return saved.remaining;
+  });
   const [breathPhase, setBreathPhase] = useState<"inhale" | "hold1" | "exhale" | "hold2">("inhale");
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   // Reflection form modal/card
-  const [showReflection, setShowReflection] = useState(false);
+  const finishedWhileAway = !!saved?.endsAt && saved.endsAt <= Date.now();
+  const [showReflection, setShowReflection] = useState(!!saved?.reflect || finishedWhileAway);
   const [reflectionText, setReflectionText] = useState("");
   const [selectedMood, setSelectedMood] = useState<number>(3);
-  const [lastFinishedMin, setLastFinishedMin] = useState(5);
+  const [lastFinishedMin, setLastFinishedMin] = useState(
+    saved?.finishedMin ?? (finishedWhileAway ? saved!.minutes : 5),
+  );
+
+  // Paused = có thời gian còn lại nhưng chưa chạy và chưa xong.
+  const isPaused = !isActive && !showReflection && secondsRemaining > 0 && secondsRemaining < selectedMinutes * 60;
+
+  useEffect(() => {
+    if (showReflection) {
+      saveSession({ technique, minutes: selectedMinutes, endsAt: null, remaining: 0, reflect: true, finishedMin: lastFinishedMin });
+    } else if (isActive || isPaused) {
+      saveSession({ technique, minutes: selectedMinutes, endsAt, remaining: secondsRemaining });
+    } else {
+      clearSession();
+    }
+    // secondsRemaining is only needed for the paused snapshot
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [technique, selectedMinutes, endsAt, showReflection, lastFinishedMin, isPaused]);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
 
@@ -107,41 +171,61 @@ export const MeditationTab: React.FC = () => {
     return () => clearInterval(interval);
   }, [isActive, technique]);
 
-  // Session timer countdown
+  // Session timer countdown (dựa trên endsAt nên vẫn đúng khi tab bị ẩn / quay lại)
   useEffect(() => {
-    let timer: NodeJS.Timeout | null = null;
-    if (isActive && secondsRemaining > 0) {
-      timer = setInterval(() => {
-        setSecondsRemaining((prev) => {
-          if (prev <= 1) {
-            handleCompleteSession();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
+    if (endsAt === null) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setSecondsRemaining(left);
+      if (left <= 0) finishSession(selectedMinutes);
     };
-  }, [isActive, secondsRemaining]);
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endsAt]);
 
   const handleStartSession = () => {
+    if (isPaused) {
+      setEndsAt(Date.now() + secondsRemaining * 1000);
+      playBowlChime();
+      toast.info("Tiếp tục phiên thiền...");
+      return;
+    }
     setSecondsRemaining(selectedMinutes * 60);
-    setIsActive(true);
+    setEndsAt(Date.now() + selectedMinutes * 60 * 1000);
     playBowlChime();
     toast.info(`Bắt đầu phiên thiền ${selectedMinutes} phút. Hãy thả lỏng cơ thể...`);
   };
 
   const handlePauseSession = () => {
-    setIsActive(false);
+    if (endsAt === null) return;
+    const left = Math.max(1, Math.ceil((endsAt - Date.now()) / 1000));
+    setSecondsRemaining(left);
+    setEndsAt(null);
+    saveSession({ technique, minutes: selectedMinutes, endsAt: null, remaining: left });
   };
 
-  const handleCompleteSession = () => {
-    setIsActive(false);
+  const finishSession = (minutes: number) => {
+    setEndsAt(null);
+    setSecondsRemaining(0);
     playBowlChime();
-    setLastFinishedMin(selectedMinutes);
+    setLastFinishedMin(minutes);
     setShowReflection(true);
+  };
+
+  // Hoàn thành sớm: chỉ tính số phút đã thật sự ngồi thiền.
+  const handleCompleteSession = () => {
+    const left = endsAt !== null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : secondsRemaining;
+    const elapsedMin = Math.max(1, Math.round((selectedMinutes * 60 - left) / 60));
+    finishSession(Math.min(selectedMinutes, elapsedMin));
+  };
+
+  const handleCancelSession = () => {
+    if (!window.confirm("Hủy phiên thiền này? Thời gian sẽ không được ghi lại.")) return;
+    setEndsAt(null);
+    setSecondsRemaining(selectedMinutes * 60);
+    clearSession();
   };
 
   const handleSaveReflection = (e?: React.FormEvent) => {
@@ -167,6 +251,7 @@ export const MeditationTab: React.FC = () => {
     setShowReflection(false);
     setReflectionText("");
     setSecondsRemaining(selectedMinutes * 60);
+    clearSession();
   };
 
   const handleDeleteMeditation = (id: string) => {
@@ -267,7 +352,7 @@ export const MeditationTab: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center gap-2 mb-6 z-10">
             <button
               type="button"
-              disabled={isActive}
+              disabled={isActive || isPaused}
               onClick={() => setTechnique("box_breathing")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
                 technique === "box_breathing"
@@ -279,7 +364,7 @@ export const MeditationTab: React.FC = () => {
             </button>
             <button
               type="button"
-              disabled={isActive}
+              disabled={isActive || isPaused}
               onClick={() => setTechnique("breathing_478")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
                 technique === "breathing_478"
@@ -291,7 +376,7 @@ export const MeditationTab: React.FC = () => {
             </button>
             <button
               type="button"
-              disabled={isActive}
+              disabled={isActive || isPaused}
               onClick={() => setTechnique("silent")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
                 technique === "silent"
@@ -325,14 +410,35 @@ export const MeditationTab: React.FC = () => {
           {/* Controls */}
           <div className="flex items-center gap-3 z-10 mt-2">
             {!isActive ? (
-              <button
-                type="button"
-                onClick={handleStartSession}
-                className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center gap-2"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Bắt đầu thiền
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleStartSession}
+                  disabled={showReflection}
+                  className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  {isPaused ? "Tiếp tục" : "Bắt đầu thiền"}
+                </button>
+                {isPaused && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCompleteSession}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all"
+                    >
+                      Hoàn thành
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelSession}
+                      className="px-3 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive transition-all"
+                    >
+                      Hủy phiên
+                    </button>
+                  </>
+                )}
+              </>
             ) : (
               <>
                 <button
@@ -368,7 +474,7 @@ export const MeditationTab: React.FC = () => {
                 <button
                   key={p.minutes}
                   type="button"
-                  disabled={isActive}
+                  disabled={isActive || isPaused}
                   onClick={() => {
                     setSelectedMinutes(p.minutes);
                     setSecondsRemaining(p.minutes * 60);
