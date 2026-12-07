@@ -61,6 +61,8 @@ export function TimerFullscreen() {
   });
   const [note, setNote] = useState("");
   const [isFs, setIsFs] = useState(false);
+  // Must stay above the early `return null` — hooks can't be conditional.
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
 
   // Open only on the explicit ⛶ press
@@ -151,8 +153,6 @@ export function TimerFullscreen() {
     }));
     toast(`Đã ${delta > 0 ? "thêm" : "bớt"} ${Math.abs(delta)} phút`);
   };
-
-  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 
   const handleFinishEarly = () => {
     setConfirmModalOpen(true);
