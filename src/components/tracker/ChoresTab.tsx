@@ -177,6 +177,9 @@ export const ChoresTab: React.FC = () => {
               <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
               <Pin className="h-3.5 w-3.5 text-amber-500" /> Ghim lặp lại mỗi ngày
             </label>
+            <p className="text-[11px] text-muted-foreground">
+              🪙 Việc vặt chỉ thưởng 1 xu (2 xu nếu bấm giờ ≥ 15 phút), không cộng XP hay đánh Boss.
+            </p>
 
             <Button type="submit" className="w-full gap-2">
               <Plus className="h-4 w-4" /> Thêm vào {dayLabel(targetDate).toLowerCase()}

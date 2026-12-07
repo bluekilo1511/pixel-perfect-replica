@@ -1162,6 +1162,11 @@ export function addXp(game: GameState, amount: number): { game: GameState; level
   return { game: { ...game, level, xp }, levelsGained };
 }
 
+/** Việc vặt chỉ thưởng 1–2 xu: không XP, không vé quay, không đá, không rớt nguyên liệu. */
+export function choreRewardFor(minutes: number) {
+  return { xp: 0, cat: minutes >= 15 ? 2 : 1, lizard: 0, spins: 0 };
+}
+
 export function rewardFor(kind: TaskKind) {
   return {
     xp: kind === "pomodoro" ? 30 : kind === "exercise" ? 15 : 10,
@@ -1276,23 +1281,25 @@ export function completeTask(
     effectiveMinutes = Math.max(1, Math.round(elapsedSec / 60));
   }
 
-  const r = rewardFor(task.kind);
+  const isChore = isChoreTask(task);
+  const r = isChore ? choreRewardFor(effectiveMinutes) : rewardFor(task.kind);
   const today = dateStr(now);
   const mult = streakMultiplier(data.streak.count);
   const earned = Math.round(r.xp * mult * xpMult);
   const { game, levelsGained } = addXp(data.game, earned);
-  // Daily boss: every completed task deals damage (5 tasks defeat it, reward once/day).
+  // Daily boss: every completed (non-chore) task deals damage (5 tasks defeat it, reward once/day).
   const tasksToday = (data.dailyStats[today]?.tasks ?? 0) + 1;
   const prevBoss: DailyBossState =
     data.dailyBoss.date === today ? data.dailyBoss : defaultDailyBoss();
-  const bossDefeated = !prevBoss.defeated && tasksToday * DAILY_BOSS_TASK_DAMAGE >= BOSS_MAX_HP;
+  const bossDefeated =
+    !isChore && !prevBoss.defeated && tasksToday * DAILY_BOSS_TASK_DAMAGE >= BOSS_MAX_HP;
   const dailyBoss: DailyBossState = {
     date: today,
     defeated: prevBoss.defeated || bossDefeated,
   };
   const gameBoss = bossDefeated ? defeatBoss(game) : game;
   const pet = addPetXp(bumpPet(data.petState, 0, 5), earned);
-  const drop = rollDrop(rng);
+  const drop = isChore ? null : rollDrop(rng);
   const pomodoroPatch =
     task.kind === "pomodoro"
       ? { focusMin: effectiveMinutes, ...(effectiveMinutes > 0 ? { pomodoros: 1 } : {}) }
@@ -1352,7 +1359,7 @@ export function completeTask(
           ].slice(-400)
         : data.sessionLog,
   };
-  const ach = applyAchievements(addMaterial(base, drop), { nightOwl: isNightOwlHour(now) }, now);
+  const ach = applyAchievements(drop ? addMaterial(base, drop) : base, { nightOwl: isNightOwlHour(now) }, now);
   return {
     rewarded: true,
     levelsGained,
@@ -1893,8 +1900,37 @@ export function needsBackupReminder(data: AppData, now = new Date()): boolean {
 }
 
 /** Once per day: reset water, carry pinned tasks into today (uncompleted), check streak, pin exercise sessions. */
+/**
+ * "Việc cần làm" (routine notes) đã gộp vào Việc vặt: mỗi note thành một việc vặt
+ * ghim, 0 phút (chỉ tick). Việc ghim tự lặp lại mỗi ngày nên giữ đúng hành vi cũ.
+ */
+export function foldNotesIntoChores(data: AppData, today = dateStr()): AppData {
+  if (!data.notes?.length) return data;
+  const existing = new Set(
+    data.tasks.filter((t) => t.date === today || t.pinned).map((t) => t.title.trim().toLowerCase()),
+  );
+  const added: Task[] = [];
+  for (const n of data.notes) {
+    const key = n.title.trim().toLowerCase();
+    if (!key || existing.has(key)) continue;
+    existing.add(key);
+    const doneToday = n.lastDoneDate === today;
+    added.push(
+      makeTask(n.title.trim(), "custom", 0, today, {
+        pinned: true,
+        chore: true,
+        emoji: "🧹",
+        ...(doneToday
+          ? { completed: true, rewardClaimed: true, completedAt: new Date().toISOString() }
+          : {}),
+      }),
+    );
+  }
+  return { ...data, notes: [], tasks: [...data.tasks, ...added] };
+}
+
 export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
-  let next = data;
+  let next = foldNotesIntoChores(data, today);
   if (data.game.water.date !== today) {
     next = {
       ...next,

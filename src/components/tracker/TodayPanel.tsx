@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
 import { MorningBriefingCard } from "./MorningBriefingCard";
-import { NotesCard } from "./NotesCard";
 import { DailyChallengeCard, DailyQuestsCard, RaidBossCard } from "./QuestRaid";
 import {
   STUDY_MODES,
@@ -1373,8 +1372,6 @@ export function TodayPanel() {
           </button>
         ))}
       </div>
-
-      <NotesCard />
 
       <section className="glass space-y-3 p-5">
         <h2 className="text-lg font-semibold">⚡ Ghi nhanh</h2>

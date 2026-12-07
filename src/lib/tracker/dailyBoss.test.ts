@@ -14,7 +14,7 @@ const dayB = new Date(2026, 9, 24, 10, 0); // 2026-10-24
 const dataWithTasks = (n: number) => {
   const d = defaultData();
   const tasks = Array.from({ length: n }, (_, i) =>
-    makeTask(`Việc ${i + 1}`, "custom", 0, "2026-10-23"),
+    makeTask(`Việc ${i + 1}`, "custom", 0, "2026-10-23", { subject: "Toán" }),
   );
   return { ...d, tasks };
 };
