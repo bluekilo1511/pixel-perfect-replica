@@ -46,7 +46,7 @@ const STARS = Array.from({ length: 32 }, (_, i) => ({
 
 /** Fullscreen pinned countdown: immersive ambient experience, elegant radial ring, pet companion & distraction-free controls. */
 export function TimerFullscreen() {
-  const { data, timer, pauseTimer, startTimer, update, finish } = useTracker();
+  const { data, timer, pauseTimer, startTimer, update, finish, adjustTimer } = useTracker();
   const [open, setOpen] = useState(false);
   const [padOpen, setPadOpen] = useState(false);
   const [manifestoOpen, setManifestoOpen] = useState(false);
@@ -138,20 +138,13 @@ export function TimerFullscreen() {
   };
 
   const adjustMinutes = (delta: number) => {
-    const newRemaining = Math.max(60, left + delta * 60);
-    update((d) => ({
-      ...d,
-      tasks: d.tasks.map((t) =>
-        t.id === task.id
-          ? {
-              ...t,
-              remainingSeconds: newRemaining,
-              minutes: Math.max(1, Math.round(newRemaining / 60)),
-            }
-          : t,
-      ),
-    }));
-    toast(`Đã ${delta > 0 ? "thêm" : "bớt"} ${Math.abs(delta)} phút`);
+    const applied = adjustTimer(task.id, delta);
+    if (!applied) {
+      toast("Không thể bớt nữa — còn tối thiểu 1 phút", { id: "timer-adjust" });
+      return;
+    }
+    const m = Math.round(Math.abs(applied) * 10) / 10;
+    toast(`Đã ${applied > 0 ? "thêm" : "bớt"} ${m} phút`, { id: "timer-adjust" });
   };
 
   const handleFinishEarly = () => {

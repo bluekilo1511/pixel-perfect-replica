@@ -112,6 +112,7 @@ interface Store {
   startTimer: (id: string) => void;
   pauseTimer: () => void;
   resetTimer: (id?: string) => void;
+  adjustTimer: (id: string, deltaMinutes: number) => number | null;
   finish: (id: string, fromTimer?: boolean, customMinutes?: number) => void;
   adjustCompletedTaskMinutes: (taskId: string, newMinutes: number) => void;
   drinkWater: () => void;
@@ -575,6 +576,44 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /**
+   * Add/remove minutes from a task's countdown. Keeps elapsed time intact by
+   * shifting both the planned length and the remaining time; when the task is
+   * the one currently running, the live countdown (endAt) moves too.
+   * Returns the applied delta in minutes (0 if nothing could change), or null.
+   */
+  const adjustTimer = (id: string, deltaMinutes: number): number | null => {
+    const task = dataRef.current.tasks.find((t) => t.id === id);
+    if (!task || task.completed) return null;
+    const cur = timerRef.current;
+    const running = !!cur && cur.taskId === id;
+    const remaining = running
+      ? Math.max(0, Math.ceil((cur.endAt - Date.now()) / 1000))
+      : task.remainingSeconds > 0
+        ? task.remainingSeconds
+        : task.minutes * 60;
+    let deltaSec = deltaMinutes * 60;
+    // Never drop below 1 minute left.
+    if (remaining + deltaSec < 60) deltaSec = Math.min(0, 60 - remaining);
+    if (deltaSec === 0) return 0;
+    const newRemaining = remaining + deltaSec;
+    const newMinutes = Math.max(1, Math.round((task.minutes * 60 + deltaSec) / 60));
+    if (running) {
+      const next = { ...cur, endAt: cur.endAt + deltaSec * 1000, remaining: newRemaining };
+      timerRef.current = next;
+      setTimer(next);
+    }
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => {
+        if (t.id !== id) return t;
+        const { plannedMinutes: _pm, ...rest } = t;
+        return { ...rest, minutes: newMinutes, remainingSeconds: newRemaining };
+      }),
+    }));
+    return deltaSec / 60;
+  };
+
   const startTimer = (id: string) => {
     const task = dataRef.current.tasks.find((t) => t.id === id);
     if (!task || task.completed || task.rewardClaimed || task.minutes <= 0) return;
@@ -926,6 +965,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         startTimer,
         pauseTimer,
         resetTimer,
+        adjustTimer,
         finish,
         drinkWater,
         spin,
