@@ -12,36 +12,12 @@ describe("Theme Mode & Chronicle Exports", () => {
     expect(PetAdventureLogCard).toBeDefined();
   });
 
-  it("evaluates light mode correctly against dragon theme overrides", () => {
-    const evaluateTheme = (
-      themeMode: "auto" | "light" | "dark",
-      band: string,
-      dragonTheme: boolean,
-    ) => {
-      const light = themeMode === "light" || (themeMode === "auto" && band === "day");
-      const activeDragon = dragonTheme === true && !light;
-      const theme = light ? "light" : "dark";
-      return { theme, light, activeDragon };
-    };
-
-    const resLight = evaluateTheme("light", "night", true);
-    expect(resLight.theme).toBe("light");
-    expect(resLight.light).toBe(true);
-    expect(resLight.activeDragon).toBe(false);
-
-    const resDark = evaluateTheme("dark", "day", true);
-    expect(resDark.theme).toBe("dark");
-    expect(resDark.light).toBe(false);
-    expect(resDark.activeDragon).toBe(true);
-
-    const resAutoDay = evaluateTheme("auto", "day", true);
-    expect(resAutoDay.theme).toBe("light");
-    expect(resAutoDay.light).toBe(true);
-    expect(resAutoDay.activeDragon).toBe(false);
-
-    const resAutoNight = evaluateTheme("auto", "night", true);
-    expect(resAutoNight.theme).toBe("dark");
-    expect(resAutoNight.light).toBe(false);
-    expect(resAutoNight.activeDragon).toBe(true);
+  it("evaluates light mode from theme setting and sky band", () => {
+    const isLight = (themeMode: "auto" | "light" | "dark", band: string) =>
+      themeMode === "light" || (themeMode === "auto" && band === "day");
+    expect(isLight("light", "night")).toBe(true);
+    expect(isLight("dark", "day")).toBe(false);
+    expect(isLight("auto", "day")).toBe(true);
+    expect(isLight("auto", "night")).toBe(false);
   });
 });

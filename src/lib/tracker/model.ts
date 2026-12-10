@@ -19,7 +19,12 @@ import {
   type StreakState,
 } from "./gamify";
 import { defaultMarket, type MarketState } from "./market";
-import { normalizeSubjectCombos, removeSubjectFromCombos, resolveBoundSubject, studySubjectOptionGroups } from "./combos";
+import {
+  normalizeSubjectCombos,
+  removeSubjectFromCombos,
+  resolveBoundSubject,
+  studySubjectOptionGroups,
+} from "./combos";
 import { DEFAULT_ZODIAC_ID, isValidZodiacId } from "./zodiac";
 import { DEFAULT_SPECIAL_DAYS, normalizeSpecialDays, type SpecialDay } from "./specialDays";
 import { defaultShootingStar, normalizeShootingStar, type ShootingStarState } from "./shootingStar";
@@ -92,7 +97,14 @@ import {
 } from "./templates";
 import { normalizeFlashcards, type Flashcard } from "./flashcards";
 import { normalizeMindmaps, type Mindmap } from "./mindmap";
-import { normalizeWorkouts, normalizeRoutines, workoutXp, type WorkoutEntry, type WorkoutRoutine, type RoutineExercise } from "./workout";
+import {
+  normalizeWorkouts,
+  normalizeRoutines,
+  workoutXp,
+  type WorkoutEntry,
+  type WorkoutRoutine,
+  type RoutineExercise,
+} from "./workout";
 import { normalizeMeditations, type MeditationEntry } from "./meditation";
 import {
   defaultStudyRewards,
@@ -363,7 +375,6 @@ export interface AppSettings {
   navZodiacAuto: boolean; // pick the constellation automatically from the birthday
   birthday: string | null; // "YYYY-MM-DD", used by navZodiacAuto and nothing else
   admin: boolean; // admin test mode: trial data in memory, backup download locked
-  dragonTheme: boolean; // dragon skin: shimmering dragon-scale borders on buttons + starry-sky background
   autoSpin: boolean; // auto-spin the free spin + tickets when the app opens (keeps 2 tickets for weekend MEGA)
   studyMode: StudyMode; // "exam" hides quests/boss, "rest" adds the breathing widget — see studyModes.ts
 }
@@ -494,8 +505,6 @@ export function defaultGame(today = dateStr()): GameState {
 }
 
 const clamp01 = (v: number, d: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : d);
-/** Player level that permanently unlocks the dragon theme. */
-export const DRAGON_UNLOCK_LEVEL = 5;
 
 export function defaultSettings(): AppSettings {
   return {
@@ -514,7 +523,6 @@ export function defaultSettings(): AppSettings {
     navZodiacAuto: false,
     birthday: null,
     admin: false,
-    dragonTheme: false,
     autoSpin: false,
     studyMode: "normal",
   };
@@ -739,9 +747,7 @@ export function migrate(raw: unknown): AppData {
   const tasks: Task[] = (Array.isArray(r.tasks) ? r.tasks : []).map((t) => {
     const rawMinutes = num(t.minutes ?? t.customMinutes, 25);
     const plannedMinutes =
-      typeof t.plannedMinutes === "number" && t.plannedMinutes > 0
-        ? t.plannedMinutes
-        : undefined;
+      typeof t.plannedMinutes === "number" && t.plannedMinutes > 0 ? t.plannedMinutes : undefined;
     const isCompleted = !!t.completed;
     // For uncompleted tasks, their operational duration must be their planned duration
     const minutes = !isCompleted && plannedMinutes ? plannedMinutes : rawMinutes;
@@ -840,7 +846,6 @@ export function migrate(raw: unknown): AppData {
       rawSettings.themeMode === "light" || rawSettings.themeMode === "dark"
         ? rawSettings.themeMode
         : "auto",
-    dragonTheme: rawSettings.dragonTheme === true,
     pomodoroMinutes: clampPomodoroMinutes(rawSettings.pomodoroMinutes),
     customPresets: normalizeCustomPresets(rawSettings.customPresets),
     ambient: {
@@ -1359,7 +1364,11 @@ export function completeTask(
           ].slice(-400)
         : data.sessionLog,
   };
-  const ach = applyAchievements(drop ? addMaterial(base, drop) : base, { nightOwl: isNightOwlHour(now) }, now);
+  const ach = applyAchievements(
+    drop ? addMaterial(base, drop) : base,
+    { nightOwl: isNightOwlHour(now) },
+    now,
+  );
   return {
     rewarded: true,
     levelsGained,
@@ -1970,7 +1979,9 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
             rewardClaimed: false,
             minutes: restoredMinutes,
             remainingSeconds: restoredMinutes * 60,
-            ...(t.subtasks ? { subtasks: t.subtasks.map((s) => ({ ...s, completed: false })) } : {}),
+            ...(t.subtasks
+              ? { subtasks: t.subtasks.map((s) => ({ ...s, completed: false })) }
+              : {}),
           };
         }),
     };
@@ -2475,7 +2486,9 @@ export function setTaskSubject(
   const tag =
     subject &&
     (data.subjects.includes(subject) ||
-      studySubjectOptionGroups(data.subjects).some((g) => g.options.some((o) => o.value === subject)))
+      studySubjectOptionGroups(data.subjects).some((g) =>
+        g.options.some((o) => o.value === subject),
+      ))
       ? subject
       : undefined;
   return {
@@ -2618,7 +2631,9 @@ export function syncedPriority(
   const q = ["do_first", "schedule", "delegate", "dont_do"].includes(String(eisenhower))
     ? (eisenhower as EisenhowerQuadrant)
     : undefined;
-  const p = ["p1", "p2", "p3", "p4"].includes(String(priority)) ? (priority as PriorityLevel) : undefined;
+  const p = ["p1", "p2", "p3", "p4"].includes(String(priority))
+    ? (priority as PriorityLevel)
+    : undefined;
   if (q) return { priority: QUADRANT_PRIORITY[q], eisenhower: q };
   if (p) return { priority: p, eisenhower: PRIORITY_QUADRANT[p] };
   return { priority: undefined, eisenhower: undefined };
@@ -2680,7 +2695,6 @@ export function setTaskNotes(data: AppData, taskId: string, notes: string): AppD
     }),
   };
 }
-
 
 export function logWorkout(
   data: AppData,
@@ -2793,13 +2807,17 @@ export function saveWorkoutRoutine(
   id?: string,
 ): AppData {
   const routines = data.workoutRoutines ?? [];
-  const clean = normalizeRoutines([{ id: id ?? uid("rtn"), name, exercises, createdAt: new Date().toISOString() }])[0];
+  const clean = normalizeRoutines([
+    { id: id ?? uid("rtn"), name, exercises, createdAt: new Date().toISOString() },
+  ])[0];
   if (!clean) return data;
   const exists = routines.some((r) => r.id === clean.id);
   return {
     ...data,
     workoutRoutines: exists
-      ? routines.map((r) => (r.id === clean.id ? { ...clean, createdAt: r.createdAt, lastUsedAt: r.lastUsedAt } : r))
+      ? routines.map((r) =>
+          r.id === clean.id ? { ...clean, createdAt: r.createdAt, lastUsedAt: r.lastUsedAt } : r,
+        )
       : [clean, ...routines].slice(0, 50),
   };
 }
@@ -2812,7 +2830,9 @@ export function touchWorkoutRoutine(data: AppData, id: string): AppData {
   const now = new Date().toISOString();
   return {
     ...data,
-    workoutRoutines: (data.workoutRoutines ?? []).map((r) => (r.id === id ? { ...r, lastUsedAt: now } : r)),
+    workoutRoutines: (data.workoutRoutines ?? []).map((r) =>
+      r.id === id ? { ...r, lastUsedAt: now } : r,
+    ),
   };
 }
 
@@ -2908,7 +2928,9 @@ export function isStudyTask(t: Pick<Task, "chore" | "subject" | "kind">): boolea
 }
 
 /** Tasks of a given day sorted: open first, pinned first, then by reminder time. */
-export function sortDayTasks<T extends Pick<Task, "completed" | "pinned" | "remindAt">>(tasks: T[]): T[] {
+export function sortDayTasks<T extends Pick<Task, "completed" | "pinned" | "remindAt">>(
+  tasks: T[],
+): T[] {
   return [...tasks].sort(
     (a, b) =>
       Number(a.completed) - Number(b.completed) ||

@@ -15,7 +15,7 @@ import { PersonalScheduleCard } from "@/components/tracker/PersonalScheduleCard"
 import { PetShop } from "@/components/tracker/PetShop";
 import { Wheel } from "@/components/tracker/Wheel";
 import { Chronicle } from "@/components/tracker/Chronicle";
-import { WeatherLayer } from "@/components/tracker/WeatherLayer";
+import { WeatherLayer, WeatherOverlay } from "@/components/tracker/WeatherLayer";
 import { LevelUpOverlay, Welcome } from "@/components/tracker/Overlays";
 import { EvolutionFx } from "@/components/tracker/EvolutionFx";
 import { KeyboardShortcuts } from "@/components/tracker/KeyboardShortcuts";
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/")({
       { property: "og:image:height", content: "630" },
       {
         property: "og:image:alt",
-        content: "Task Tracker Pro — pixel-art study room with black cat, dragon and whale",
+        content: "Task Tracker Pro — pixel-art study room with black cat and whale",
       },
       { name: "twitter:image", content: "/og.png" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -89,11 +89,9 @@ function AppInner() {
     document.documentElement.dataset["theme"] = light ? "light" : "dark";
     document.documentElement.classList.toggle("dark", !light);
 
-    // Dragon skin gives starry night art in dark mode; paused in light mode so explicit light stays bright
-    const dragon = data.settings.dragonTheme === true && !light;
-    document.documentElement.classList.toggle("theme-dragon", dragon);
+    document.documentElement.classList.remove("theme-dragon");
     document.documentElement.classList.toggle("fx-lite", data.settings.batterySaver === true);
-  }, [data.settings.themeMode, data.settings.dragonTheme, data.settings.batterySaver, band]);
+  }, [data.settings.themeMode, data.settings.batterySaver, band]);
   if (!ready) return <Welcome />;
   return (
     <main className="flex h-screen w-screen flex-col overflow-hidden p-0 m-0 bg-background text-foreground">
@@ -109,6 +107,7 @@ function AppInner() {
       <Flashbang />
       <TabTitleHud />
       <OriginOverlay />
+      <WeatherOverlay />
     </main>
   );
 }

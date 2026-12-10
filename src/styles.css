@@ -965,6 +965,74 @@
   }
 }
 
+/* Weather drawn over the app (click-through) so it is visible above the cards */
+.weather-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.weather-fx-soft > :not(.shooting-star) {
+  opacity: 0.4;
+}
+.weather-fx-strong > :not(.shooting-star) {
+  opacity: 0.8;
+}
+.weather-fx .fog {
+  opacity: 0.22 !important;
+}
+.weather-fx-strong .fog {
+  opacity: 0.38 !important;
+}
+.weather-fx .sun-glow {
+  opacity: 0.25 !important;
+}
+.fx-lite .weather-fx > :not(.shooting-star) {
+  display: none;
+}
+[data-theme="light"] .weather-fx {
+  --weather-rain: oklch(0.45 0.09 245);
+  --weather-snow: oklch(0.72 0.06 235);
+  --weather-fog: oklch(0.8 0.02 240);
+}
+.shooting-star {
+  position: absolute;
+  width: var(--len, 140px);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fff, rgb(186 230 253 / 0.8) 30%, transparent);
+  filter: drop-shadow(0 0 6px rgb(186 230 253 / 0.95));
+  transform: rotate(-35deg) translateX(0);
+  transform-origin: left center;
+  opacity: 0;
+  animation: shooting-star 1.4s ease-out forwards;
+}
+[data-theme="light"] .shooting-star {
+  background: linear-gradient(90deg, #6366f1, rgb(56 189 248 / 0.8) 30%, transparent);
+  filter: drop-shadow(0 0 5px rgb(99 102 241 / 0.7));
+}
+@keyframes shooting-star {
+  0% {
+    opacity: 0;
+    transform: rotate(-35deg) translateX(0) scaleX(0.3);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-35deg) translateX(-55vw) scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather-fx .rain,
+  .weather-fx .snow,
+  .weather-fx .fog {
+    animation: none;
+  }
+}
+
 /* Glass toast for achievements */
 .glass-toast {
   backdrop-filter: blur(16px) saturate(1.4);
@@ -1237,118 +1305,6 @@
   letter-spacing: 0.15em;
 }
 
-/* ---- Dragon theme (unlocked at player Lv.5, toggled in Settings) ----
-   Hand-picked night-sky art replaces the aurora entirely, and a single dragon
-   rests inside the header name plate as its background layer. No sprite wraps
-   on panels or buttons - the only dragon decor is the name plate. */
-html.theme-dragon .aurora {
-  background: #060b22 url("/dragon-sky-bg.jpg") center / cover no-repeat fixed;
-  transition: none;
-}
-/* The animated gradient layers painted on top of the sky are dropped, so the
-   starry art is actually visible instead of being hidden behind the aurora. */
-html.theme-dragon .aurora::before {
-  content: none;
-}
-html.theme-dragon .aurora::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: oklch(0.16 0.05 265 / 0.18);
-  pointer-events: none;
-}
-
-/* The fixed dragon sky still reacts to the weather ecosystem, so pet moods
-   keep reading through: rain dims and cools, snow chills, sun warms. */
-html.theme-dragon .weather-rainy .aurora {
-  filter: saturate(0.55) brightness(0.72) hue-rotate(8deg);
-}
-html.theme-dragon .weather-rainy::after {
-  background: color-mix(in oklab, var(--weather-rain-tint) 40%, transparent);
-}
-html.theme-dragon .weather-snowy .aurora {
-  filter: saturate(0.6) brightness(1.04) hue-rotate(-14deg);
-}
-html.theme-dragon .weather-snowy::after {
-  background: color-mix(in oklab, var(--weather-snow-tint) 36%, transparent);
-}
-html.theme-dragon .weather-sunny .aurora {
-  filter: saturate(1.12) brightness(1.06);
-}
-html.theme-dragon .weather-foggy .aurora {
-  filter: saturate(0.78) brightness(0.88) contrast(0.95);
-}
-
-/* Header name plate: the dragon sits inside the plate, full strength */
-html.theme-dragon header.glass {
-  background: var(--card) url("/dragon-plate.jpg") right 35% / cover no-repeat;
-}
-@media (max-width: 640px) {
-  html.theme-dragon header.glass {
-    background: var(--card) url("/dragon-plate.jpg") right center / cover no-repeat;
-  }
-}
-
-/* Primary buttons keep the shimmering dragon-scale ring around them */
-html.theme-dragon button.bg-primary:not(:disabled)::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  padding: 1.5px;
-  background:
-    repeating-conic-gradient(from 0deg, rgb(125 211 252 / 0.35) 0deg 12deg, transparent 12deg 24deg)
-      0 0 / 14px 14px,
-    linear-gradient(120deg, #38bdf8, #2563eb, #a78bfa, #fbbf24, #38bdf8) 0 0 / 300% 100%;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  box-shadow:
-    0 0 10px -3px rgb(56 189 248 / 0.6),
-    inset 0 0 4px -1px rgb(167 139 250 / 0.5);
-  animation:
-    dragon-border 6s linear infinite,
-    dragon-glow 3.2s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-@keyframes dragon-border {
-  to {
-    background-position:
-      14px 0,
-      300% 0;
-  }
-}
-@keyframes dragon-glow {
-  from {
-    box-shadow:
-      0 0 8px -3px rgb(56 189 248 / 0.45),
-      inset 0 0 4px -1px rgb(167 139 250 / 0.35);
-  }
-  to {
-    box-shadow:
-      0 0 14px -2px rgb(167 139 250 / 0.65),
-      inset 0 0 5px -1px rgb(251 191 36 / 0.45);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  html.theme-dragon button.bg-primary:not(:disabled)::before {
-    animation: none;
-  }
-}
-html.theme-dragon.fx-lite button.bg-primary:not(:disabled)::before {
-  animation: none;
-}
-
-/* Primary buttons need a positioned box for the ring above */
-html.theme-dragon button.bg-primary:not(:disabled) {
-  position: relative;
-}
-
 /* ---- Visibility pass: inactive stars must read clearly against the aurora ---- */
 .zodiac-star .star-node {
   color: oklch(0.95 0.03 220);
@@ -1452,11 +1408,11 @@ html.theme-dragon button.bg-primary:not(:disabled) {
   --aurora-4: oklch(0.54 0.15 250);
 }
 
-/* Sparkling star on primary buttons (dragon theme keeps its own ring) */
-html:not(.theme-dragon) button.bg-primary:not(:disabled) {
+/* Sparkling star on primary buttons */
+html button.bg-primary:not(:disabled) {
   position: relative;
 }
-html:not(.theme-dragon) button.bg-primary:not(:disabled)::after {
+html button.bg-primary:not(:disabled)::after {
   content: "";
   position: absolute;
   top: -5px;
@@ -1481,7 +1437,7 @@ html:not(.theme-dragon) button.bg-primary:not(:disabled)::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:not(.theme-dragon) button.bg-primary:not(:disabled)::after {
+  html button.bg-primary:not(:disabled)::after {
     animation: none;
   }
 }
@@ -1780,22 +1736,42 @@ html.fx-lite button.bg-primary:not(:disabled)::after {
 
 /* Keep the V4 feature cards in the app's active theme. */
 [data-theme="light"] .alchemy-forge-shell {
-  background: linear-gradient(to bottom, oklch(0.985 0.035 85), oklch(0.975 0.02 80), oklch(0.98 0.01 250));
+  background: linear-gradient(
+    to bottom,
+    oklch(0.985 0.035 85),
+    oklch(0.975 0.02 80),
+    oklch(0.98 0.01 250)
+  );
   border-color: oklch(0.78 0.12 75 / 0.4);
   box-shadow: var(--glass-shadow);
 }
 [data-theme="light"] .astral-observatory-shell {
-  background: linear-gradient(to bottom, oklch(0.98 0.03 275), oklch(0.97 0.02 260), oklch(0.98 0.01 250));
+  background: linear-gradient(
+    to bottom,
+    oklch(0.98 0.03 275),
+    oklch(0.97 0.02 260),
+    oklch(0.98 0.01 250)
+  );
   border-color: oklch(0.7 0.12 275 / 0.35);
   box-shadow: var(--glass-shadow);
 }
 [data-theme="light"] .data-vault-shell {
-  background: linear-gradient(to bottom, oklch(0.98 0.03 210), oklch(0.97 0.02 220), oklch(0.98 0.01 250));
+  background: linear-gradient(
+    to bottom,
+    oklch(0.98 0.03 210),
+    oklch(0.97 0.02 220),
+    oklch(0.98 0.01 250)
+  );
   border-color: oklch(0.7 0.12 210 / 0.35);
   box-shadow: var(--glass-shadow);
 }
 [data-theme="light"] .void-market-shell {
-  background: linear-gradient(to bottom, oklch(0.98 0.03 300), oklch(0.97 0.02 290), oklch(0.98 0.01 250));
+  background: linear-gradient(
+    to bottom,
+    oklch(0.98 0.03 300),
+    oklch(0.97 0.02 290),
+    oklch(0.98 0.01 250)
+  );
   border-color: oklch(0.7 0.14 300 / 0.35);
   box-shadow: var(--glass-shadow);
 }

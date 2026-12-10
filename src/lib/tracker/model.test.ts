@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { expeditionStatus, resolveExpedition, startExpedition } from "./extras";
 import {
-  DRAGON_UNLOCK_LEVEL,
   addWaterCup,
   addXp,
   completePomodoroSession,
@@ -639,20 +638,9 @@ describe("display names & theme", () => {
     expect(d.petState.petName).toBeUndefined();
   });
 
-  it("dragon theme defaults off and persists through migration", () => {
-    expect(defaultData().settings.dragonTheme).toBe(false);
-    expect(migrate({}).settings.dragonTheme).toBe(false);
-    expect(migrate({ settings: { dragonTheme: true } }).settings.dragonTheme).toBe(true);
-    expect(migrate({ settings: { dragonTheme: "yes" } }).settings.dragonTheme).toBe(false);
-  });
-
-  it("dragon theme unlocks permanently at level 5", () => {
-    expect(DRAGON_UNLOCK_LEVEL).toBe(5);
-    const low = defaultData();
-    low.game.level = 4;
-    expect(low.game.level >= DRAGON_UNLOCK_LEVEL).toBe(false);
-    low.game.level = 5;
-    expect(low.game.level >= DRAGON_UNLOCK_LEVEL).toBe(true);
+  it("old saves with the removed dragon theme still load without it", () => {
+    const d = migrate({ settings: { dragonTheme: true } });
+    expect("dragonTheme" in d.settings).toBe(false);
   });
 });
 
@@ -765,7 +753,9 @@ describe("priority, subtasks & eisenhower", () => {
         },
       ],
       gradeTargets: { "N.Văn": 8.5, Toán: 9 },
-      subjectNotes: { "N.Văn": { note: "Văn học dân gian", topics: [{ name: "Văn học dân gian", mark: "good" }] } },
+      subjectNotes: {
+        "N.Văn": { note: "Văn học dân gian", topics: [{ name: "Văn học dân gian", mark: "good" }] },
+      },
       subjectCombos: { KHTN: ["Toán", "N.Văn"] },
       tasks: [
         makeTask("Soạn bài N.Văn", "pomodoro", 25, "2026-11-08", { subject: "N.Văn" }),
@@ -863,7 +853,11 @@ describe("hub classification (Học tập vs Việc vặt)", () => {
   });
 });
 
-import { setTaskEisenhower as _setQ, setTaskPriority as _setP, syncedPriority as _sync } from "./model";
+import {
+  setTaskEisenhower as _setQ,
+  setTaskPriority as _setP,
+  syncedPriority as _sync,
+} from "./model";
 describe("priority = Eisenhower quadrant", () => {
   it("keeps both in sync whichever is set", () => {
     let d = defaultData();
@@ -880,7 +874,11 @@ describe("priority = Eisenhower quadrant", () => {
   it("heals conflicting old data on load (quadrant wins)", () => {
     expect(_sync("p2", "delegate")).toEqual({ priority: "p3", eisenhower: "delegate" });
     expect(_sync("p4", undefined)).toEqual({ priority: "p4", eisenhower: "dont_do" });
-    const t = { ...makeTask("x", "custom", 10, "2026-12-06"), priority: "p2", eisenhower: "delegate" };
+    const t = {
+      ...makeTask("x", "custom", 10, "2026-12-06"),
+      priority: "p2",
+      eisenhower: "delegate",
+    };
     const m = migrate({ ...defaultData(), tasks: [t] });
     expect(m.tasks[0]).toMatchObject({ priority: "p3", eisenhower: "delegate" });
   });
