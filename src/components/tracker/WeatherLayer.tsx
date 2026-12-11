@@ -145,6 +145,146 @@ export function WeatherLayer() {
   );
 }
 
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+type Drop = { left: number; len: number; dur: number; delay: number; op: number };
+
+/** Sparse, thin falling drops instead of full-screen streaks, so the app stays readable. */
+function RainDrops({ strong }: { strong: boolean }) {
+  const [drops, setDrops] = useState<Drop[]>([]);
+  useEffect(() => {
+    const n = strong ? 70 : 38;
+    setDrops(
+      Array.from({ length: n }, () => ({
+        left: rand(-5, 105),
+        len: rand(10, 22),
+        dur: rand(0.55, 0.95),
+        delay: -rand(0, 2),
+        op: rand(0.25, 0.6),
+      })),
+    );
+  }, [strong]);
+  return (
+    <div className="raindrops">
+      {drops.map((d, i) => (
+        <span
+          key={i}
+          className="raindrop"
+          style={
+            {
+              left: `${d.left}%`,
+              height: `${d.len}px`,
+              opacity: d.op,
+              animationDuration: `${d.dur}s`,
+              animationDelay: `${d.delay}s`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+type Flake = {
+  left: number;
+  size: number;
+  dur: number;
+  delay: number;
+  sway: number;
+  swayDur: number;
+  swayDelay: number;
+  spin: number;
+  op: number;
+  blur: number;
+  glyph: string | null;
+};
+
+const FLAKE_GLYPHS = ["❄", "❅", "❆"];
+
+/** Layered snow: tiny blurred far flakes, soft dots, and a few crystal flakes that spin and sway. */
+function SnowFlakes({ strong }: { strong: boolean }) {
+  const [flakes, setFlakes] = useState<Flake[]>([]);
+  useEffect(() => {
+    const n = strong ? 90 : 55;
+    setFlakes(
+      Array.from({ length: n }, () => {
+        const depth = Math.random(); // 0 = far, 1 = near
+        const crystal = depth > 0.72;
+        const size = crystal ? rand(11, 20) : 2 + depth * 5;
+        return {
+          left: rand(-5, 105),
+          size,
+          dur: crystal ? rand(9, 14) : 16 - depth * 7 + rand(-1.5, 1.5),
+          delay: -rand(0, 16),
+          sway: rand(10, 40) * (crystal ? 1.4 : 1),
+          swayDur: rand(2.5, 5.5),
+          swayDelay: -rand(0, 5),
+          spin: rand(120, 360) * (Math.random() < 0.5 ? -1 : 1),
+          op: crystal ? rand(0.7, 0.95) : 0.35 + depth * 0.55,
+          blur: depth < 0.3 ? 1.2 : depth < 0.55 ? 0.5 : 0,
+          glyph: crystal
+            ? (FLAKE_GLYPHS[Math.floor(Math.random() * FLAKE_GLYPHS.length)] ?? "❄")
+            : null,
+        };
+      }),
+    );
+  }, [strong]);
+  return (
+    <div className="snowflakes">
+      {flakes.map((f, i) => (
+        <span
+          key={i}
+          className="snowflake-fall"
+          style={
+            {
+              left: `${f.left}%`,
+              animationDuration: `${f.dur}s`,
+              animationDelay: `${f.delay}s`,
+            } as CSSProperties
+          }
+        >
+          <span
+            className="snowflake-sway"
+            style={
+              {
+                "--sway": `${f.sway}px`,
+                animationDuration: `${f.swayDur}s`,
+                animationDelay: `${f.swayDelay}s`,
+              } as CSSProperties
+            }
+          >
+            {f.glyph ? (
+              <span
+                className="snowflake-crystal"
+                style={
+                  {
+                    fontSize: `${f.size}px`,
+                    opacity: f.op,
+                    "--spin": `${f.spin}deg`,
+                    animationDuration: `${f.dur * 0.8}s`,
+                  } as CSSProperties
+                }
+              >
+                {f.glyph}
+              </span>
+            ) : (
+              <span
+                className="snowflake-dot"
+                style={{
+                  width: `${f.size}px`,
+                  height: `${f.size}px`,
+                  opacity: f.op,
+                  filter: f.blur ? `blur(${f.blur}px)` : undefined,
+                }}
+              />
+            )}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 type Star = { id: number; top: number; left: number; delay: number; len: number };
 
 /** Weather drawn above the app (click-through), since the cards cover the sky behind them. */
@@ -182,18 +322,8 @@ export function WeatherOverlay() {
   return (
     <div className={`weather-fx weather-fx-${fx}`} aria-hidden>
       {fx !== "off" && w === "sunny" && <div className="sun-glow" />}
-      {fx !== "off" && w === "rainy" && (
-        <>
-          <div className="rain rain-a" />
-          <div className="rain rain-b" />
-        </>
-      )}
-      {fx !== "off" && w === "snowy" && (
-        <>
-          <div className="snow snow-a" />
-          <div className="snow snow-b" />
-        </>
-      )}
+      {fx !== "off" && w === "rainy" && <RainDrops strong={fx === "strong"} />}
+      {fx !== "off" && w === "snowy" && <SnowFlakes strong={fx === "strong"} />}
       {fx !== "off" && w === "foggy" && (
         <>
           <div className="fog fog-a" />

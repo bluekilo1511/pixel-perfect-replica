@@ -991,6 +991,112 @@
 .fx-lite .weather-fx > :not(.shooting-star) {
   display: none;
 }
+/* Overlay rain: sparse thin drops (was full-screen streaks that covered too much) */
+.raindrops,
+.snowflakes {
+  position: absolute;
+  inset: 0;
+}
+.weather-fx-soft > .raindrops {
+  opacity: 0.55 !important;
+}
+.weather-fx-strong > .raindrops {
+  opacity: 0.75 !important;
+}
+.weather-fx-soft > .snowflakes {
+  opacity: 0.75 !important;
+}
+.weather-fx-strong > .snowflakes {
+  opacity: 0.95 !important;
+}
+.raindrop {
+  position: absolute;
+  top: -30px;
+  width: 1px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--weather-rain) 85%, transparent)
+  );
+  animation: raindrop-fall linear infinite;
+  will-change: transform;
+}
+@keyframes raindrop-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(12deg);
+  }
+  to {
+    transform: translate3d(-22vh, 110vh, 0) rotate(12deg);
+  }
+}
+/* Overlay snow: layered flakes with depth, sway and spinning crystals */
+.snowflake-fall {
+  position: absolute;
+  top: -24px;
+  animation: snowflake-fall linear infinite;
+  will-change: transform;
+}
+@keyframes snowflake-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-4vw, 108vh, 0);
+  }
+}
+.snowflake-sway {
+  display: block;
+  animation: snowflake-sway ease-in-out infinite alternate;
+}
+@keyframes snowflake-sway {
+  from {
+    transform: translateX(calc(var(--sway, 20px) * -0.5));
+  }
+  to {
+    transform: translateX(calc(var(--sway, 20px) * 0.5));
+  }
+}
+.snowflake-dot {
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fff,
+    color-mix(in oklab, var(--weather-snow) 80%, transparent) 70%
+  );
+  box-shadow: 0 0 4px color-mix(in oklab, var(--weather-snow) 60%, transparent);
+}
+.snowflake-crystal {
+  display: block;
+  line-height: 1;
+  color: #fff;
+  text-shadow:
+    0 0 6px rgb(186 230 253 / 0.9),
+    0 0 1px rgb(56 120 180 / 0.6);
+  animation: snowflake-spin linear infinite;
+}
+@keyframes snowflake-spin {
+  to {
+    transform: rotate(var(--spin, 240deg));
+  }
+}
+[data-theme="light"] .snowflake-dot {
+  background: radial-gradient(circle at 35% 35%, #fff, var(--weather-snow) 75%);
+  box-shadow: 0 0 2px rgb(30 64 120 / 0.35);
+}
+[data-theme="light"] .snowflake-crystal {
+  color: oklch(0.97 0.02 230);
+  text-shadow:
+    0 0 1px oklch(0.45 0.09 245),
+    0 0 4px oklch(0.6 0.08 240 / 0.7);
+}
+@media (prefers-reduced-motion: reduce) {
+  .raindrops,
+  .snowflakes {
+    display: none;
+  }
+}
 [data-theme="light"] .weather-fx {
   --weather-rain: oklch(0.45 0.09 245);
   --weather-snow: oklch(0.72 0.06 235);
