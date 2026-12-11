@@ -98,7 +98,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
     {
       title: "Vương quốc & Tiện ích",
       items: [
-        { id: "shop", label: "Cửa hàng & Vòng quay", icon: "🛍️" },
+        { id: "shop", label: "Cửa hàng & Sòng bài", icon: "🛍️" },
         { id: "stats", label: "Thống kê & Giờ vàng", icon: "📊" },
         { id: "chronicle", label: "Nhật ký & Báo cáo", icon: "📖" },
         { id: "settings", label: "Cài đặt & Dữ liệu", icon: "⚙️" },
@@ -238,9 +238,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
             )}
             {group.items.map((item) => {
               const isStudy = item.id === "study_hub";
-              const active = isStudy
-                ? isStudyTabActive(currentTab)
-                : currentTab === item.id;
+              const active = isStudy ? isStudyTabActive(currentTab) : currentTab === item.id;
 
               return (
                 <div key={item.id} className="space-y-0.5">
@@ -268,9 +266,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
                       )}
                     </div>
                     {!collapsed && (
-                      <span className="truncate flex-1 text-left font-semibold">
-                        {item.label}
-                      </span>
+                      <span className="truncate flex-1 text-left font-semibold">{item.label}</span>
                     )}
 
                     {!collapsed && item.subItems && (

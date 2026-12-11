@@ -1,4 +1,12 @@
 import {
+  defaultCasino,
+  normalizeCasino,
+  recordRound,
+  CASINO_TICKET_COST,
+  type CasinoRound,
+  type CasinoStats,
+} from "./casino";
+import {
   defaultChallenge,
   challengeFor,
   challengeProgress,
@@ -345,6 +353,7 @@ export interface GameState {
   wheelPity: number;
   totalSpins: number;
   jackpotsWon: number;
+  casino: CasinoStats;
   water: {
     date: string;
     cups: number;
@@ -498,6 +507,7 @@ export function defaultGame(today = dateStr()): GameState {
     wheelPity: 0,
     totalSpins: 0,
     jackpotsWon: 0,
+    casino: defaultCasino(),
     water: { date: today, cups: 0, rewarded: false },
     lastDailyPinDate: null,
     lastSalaryDate: null,
@@ -834,6 +844,7 @@ export function migrate(raw: unknown): AppData {
     wheelPity: num(oldGame.wheelPity, 0),
     totalSpins: num(oldGame.totalSpins, 0),
     jackpotsWon: num(oldGame.jackpotsWon, 0),
+    casino: normalizeCasino(oldGame.casino),
     water: { ...base.game.water, ...obj(oldGame.water) },
     lastSalaryDate: typeof oldGame.lastSalaryDate === "string" ? oldGame.lastSalaryDate : null,
   };
@@ -2937,4 +2948,41 @@ export function sortDayTasks<T extends Pick<Task, "completed" | "pinned" | "remi
       Number(!!b.pinned) - Number(!!a.pinned) ||
       (a.remindAt ?? "99:99").localeCompare(b.remindAt ?? "99:99"),
   );
+}
+
+// ---- 🎰 Sòng Bạc Hư Không ----
+/** Pays the entry (1 ticket) and the bet. Caller checked cannotPlay first. */
+export function startCasinoRound(data: AppData, bet: number): AppData {
+  const g = data.game;
+  if (g.spinTickets < CASINO_TICKET_COST || bet < 1 || bet > g.catCoins) return data;
+  return {
+    ...data,
+    game: { ...g, spinTickets: g.spinTickets - CASINO_TICKET_COST, catCoins: g.catCoins - bet },
+  };
+}
+
+/** Pays out a finished round and records it. */
+export function settleCasinoRound(data: AppData, round: CasinoRound, today = dateStr()): AppData {
+  const g = data.game;
+  return {
+    ...data,
+    game: {
+      ...g,
+      catCoins: g.catCoins + Math.max(0, Math.floor(round.payout)),
+      casino: recordRound(g.casino, round, today),
+    },
+  };
+}
+
+/** One free ticket per day (replaces the old daily free spin). */
+export function claimCasinoFreeTicket(data: AppData, today = dateStr()): AppData {
+  if (data.game.casino.freeTicketDate === today) return data;
+  return {
+    ...data,
+    game: {
+      ...data.game,
+      spinTickets: data.game.spinTickets + 1,
+      casino: { ...data.game.casino, freeTicketDate: today },
+    },
+  };
 }

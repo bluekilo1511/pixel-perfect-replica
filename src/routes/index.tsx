@@ -13,7 +13,6 @@ import { FriendViewCard } from "@/components/tracker/FriendView";
 import { Timetable } from "@/components/tracker/Timetable";
 import { PersonalScheduleCard } from "@/components/tracker/PersonalScheduleCard";
 import { PetShop } from "@/components/tracker/PetShop";
-import { Wheel } from "@/components/tracker/Wheel";
 import { Chronicle } from "@/components/tracker/Chronicle";
 import { WeatherLayer, WeatherOverlay } from "@/components/tracker/WeatherLayer";
 import { LevelUpOverlay, Welcome } from "@/components/tracker/Overlays";

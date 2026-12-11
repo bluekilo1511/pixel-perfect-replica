@@ -19,7 +19,7 @@ import { GradeBookCard } from "./GradeBookCard";
 import { SubjectChartCard } from "./SubjectChartCard";
 import { StudyTab } from "./StudyTab";
 import { PetWidget } from "./PetWidget";
-import { Wheel } from "./Wheel";
+import { Casino } from "./Casino";
 import { PetShop } from "./PetShop";
 import { WeeklyReportCard } from "./WeeklyReport";
 import {
@@ -55,7 +55,7 @@ const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string }> = {
   exams: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
   grades: { title: "Học tập · Sổ điểm & Môn", icon: "📊" },
   study: { title: "Học tập · Thư viện & Sơ đồ", icon: "🎓" },
-  shop: { title: "Cửa hàng & Vòng quay", icon: "🛍️" },
+  shop: { title: "Cửa hàng & Sòng bài", icon: "🛍️" },
   stats: { title: "Thống kê & Giờ vàng", icon: "📊" },
   chronicle: { title: "Nhật ký & Báo cáo", icon: "📖" },
   settings: { title: "Cài đặt & Sức khỏe dữ liệu", icon: "⚙️" },
@@ -67,7 +67,9 @@ export function WorkspaceLayout() {
   const [todayView, setTodayView] = useState<TodayViewMode>("list");
   const [chronicleView, setChronicleView] = useState<"report" | "hall" | "friend">("report");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 1024);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 1024,
+  );
   const [rightPaneOpen, setRightPaneOpen] = useState(true);
 
   // Listen to ppr:goto-tab events (from Ctrl+K and keyboard shortcuts 1–7)
@@ -305,7 +307,7 @@ export function WorkspaceLayout() {
           {currentTab === "shop" && (
             <div className="space-y-5">
               <PetWidget />
-              <Wheel />
+              <Casino />
               <PetShop />
             </div>
           )}

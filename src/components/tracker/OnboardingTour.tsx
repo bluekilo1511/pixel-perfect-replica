@@ -22,7 +22,7 @@ const STEPS = [
   {
     emoji: "🎮",
     title: "Chơi để học đều",
-    desc: "Daily quest, quái vật weekly, vòng quay, chòm sao và cửa hàng thú cưng — phần thưởng đến khi bạn giữ streak thôi!",
+    desc: "Daily quest, quái vật weekly, sòng bài, chòm sao và cửa hàng thú cưng — phần thưởng đến khi bạn giữ streak thôi!",
   },
   {
     emoji: "💾",

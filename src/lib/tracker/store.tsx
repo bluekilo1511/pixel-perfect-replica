@@ -27,8 +27,6 @@ import {
   recordSpin,
   beginSpin,
   canSpin,
-  autoSpinModes,
-  isWeekend,
   JACKPOT_PRIZE,
   JACKPOT_TICKETS,
   upcomingSlots,
@@ -195,14 +193,16 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const firstSave = useRef(true);
-  const reminded = useRef<Set<string>>((() => {
-    try {
-      const raw = localStorage.getItem("blueliz_smart_slots_fired");
-      return new Set(raw ? JSON.parse(raw) : []);
-    } catch {
-      return new Set();
-    }
-  })());
+  const reminded = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = localStorage.getItem("blueliz_smart_slots_fired");
+        return new Set(raw ? JSON.parse(raw) : []);
+      } catch {
+        return new Set();
+      }
+    })(),
+  );
 
   // Auto-save after every change.
   useEffect(() => {
@@ -386,7 +386,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     return ok;
   };
 
-    const adjustTaskMinutes = useCallback(
+  const adjustTaskMinutes = useCallback(
     (taskId: string, newMinutes: number) => {
       setData((prev) => {
         const next = adjustCompletedTaskMinutes(prev, taskId, newMinutes);
@@ -425,10 +425,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
             const remaining = Math.max(0, Math.ceil((curTimer.endAt - Date.now()) / 1000));
             const elapsedSec = Math.max(0, task.minutes * 60 - remaining);
             resolvedMinutes = Math.max(1, Math.round(elapsedSec / 60));
-          } else if (
-            task.remainingSeconds > 0 &&
-            task.remainingSeconds < task.minutes * 60
-          ) {
+          } else if (task.remainingSeconds > 0 && task.remainingSeconds < task.minutes * 60) {
             // Timer was paused early
             const elapsedSec = task.minutes * 60 - task.remainingSeconds;
             resolvedMinutes = Math.max(1, Math.round(elapsedSec / 60));
@@ -493,20 +490,21 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
           ? `Hoàn thành sớm! Đã ghi nhận ${resolvedMinutes}p tập trung thực tế (kế hoạch ${finalTask.minutes}p). +XP, +1 😺, +1 🎡`
           : "Hoàn thành! +XP, +1 😺, +1 🎡",
         {
-        action: {
-          label: "Hoàn tác",
-          onClick: () => {
-            if (!undoTask) return;
-            setData((d) => ({
-              ...d,
-              tasks: d.tasks.some((t) => t.id === id)
-                ? d.tasks.map((t) => (t.id === id ? undoTask : t))
-                : [...d.tasks, undoTask],
-            }));
-            toast("↩️ Đã trả lại nhiệm vụ (phần thưởng giữ nguyên)");
+          action: {
+            label: "Hoàn tác",
+            onClick: () => {
+              if (!undoTask) return;
+              setData((d) => ({
+                ...d,
+                tasks: d.tasks.some((t) => t.id === id)
+                  ? d.tasks.map((t) => (t.id === id ? undoTask : t))
+                  : [...d.tasks, undoTask],
+              }));
+              toast("↩️ Đã trả lại nhiệm vụ (phần thưởng giữ nguyên)");
+            },
           },
         },
-      });
+      );
       onLevels(levelsGained, newLevel);
       announceDrop(dropItem);
       announceAchievements(freshAchievements);
@@ -633,7 +631,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       let expeditionNotice: { title: string; count: number; drops: MaterialId[] } | null = null;
       let freshAchievements: AchievementId[] = [];
       let dueSlotNotices: string[] = [];
-      let upcomingNotices: { title: string; range: string; key: string }[] = [];
+      const upcomingNotices: { title: string; range: string; key: string }[] = [];
 
       setData((cur) => {
         const today = dateStr();
@@ -739,7 +737,10 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
           }
         });
         try {
-          localStorage.setItem("blueliz_smart_slots_fired", JSON.stringify([...reminded.current].slice(-50)));
+          localStorage.setItem(
+            "blueliz_smart_slots_fired",
+            JSON.stringify([...reminded.current].slice(-50)),
+          );
         } catch {
           /* ignore */
         }
@@ -772,46 +773,6 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     update((d) => ({ ...withWeeklyReview(d, now), lastPetReview: today }));
   }, [ready, update]);
 
-  // ⚡ Auto-spin: quay giùm mình khi mở app (tuỳ chọn trong vòng quay).
-  // Miễn phí trước, cuối tuần ưu tiên MEGA; ngày thường giữ 2 lượt cho MEGA.
-  const autoSpin = () => {
-    const prizes: string[] = [];
-    let levels = 0;
-    let endLevel = 1;
-
-    setData((d) => {
-      if (d.settings.autoSpin !== true) return d;
-      const now = new Date();
-      const weekend = isWeekend(now);
-      let g = d.game;
-      let next = d;
-      for (let guard = 60; guard > 0; guard -= 1) {
-        const mode = autoSpinModes(g, weekend, now)[0];
-        if (!mode) break;
-        const begun = beginSpin(g, mode, now);
-        const r = recordSpin(begun.game, begun.prize, begun.jackpot, mode, now.toISOString());
-        const drop = rollDrop();
-        next = addMaterial({ ...next, game: r.game }, drop);
-        g = r.game;
-        levels += r.levelsGained;
-        prizes.push(begun.prize);
-      }
-      endLevel = g.level;
-      return next;
-    });
-
-    if (prizes.length) {
-      ting();
-      toast.success(`⚡ Quay giùm mình: ${prizes.join(" · ")}`);
-      onLevels(levels, endLevel);
-    }
-  };
-
-  useEffect(() => {
-    if (ready) autoSpin();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, data.settings.autoSpin]);
-
   const restore = (raw: unknown) => {
     const probe = raw as { app?: unknown; secretManifesto?: unknown } | null;
     if (probe && probe.app === "tpp-share") {
@@ -821,7 +782,9 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     if (probe && probe.secretManifesto && typeof probe.secretManifesto === "object") {
       try {
         localStorage.setItem("blueliz_secret_manifesto_v1", JSON.stringify(probe.secretManifesto));
-        window.dispatchEvent(new CustomEvent("manifesto_updated", { detail: probe.secretManifesto }));
+        window.dispatchEvent(
+          new CustomEvent("manifesto_updated", { detail: probe.secretManifesto }),
+        );
       } catch {
         /* ignore */
       }
