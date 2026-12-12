@@ -1315,9 +1315,13 @@ export function TodayPanel() {
   const todayTasks = data.tasks.filter((t) => t.date === today);
   const study = sortDayTasks(todayTasks.filter(isStudyTask));
   const chores = sortDayTasks(todayTasks.filter(isChoreTask));
-  const sessionsToday = data.sessionLog.filter((e) => dateStr(new Date(e.at)) === today);
-  const minOf = (k: string) =>
-    sessionsToday.filter((e) => e.kind === k).reduce((a, e) => a + (e.minutes || 0), 0);
+  // Tập/Thiền lấy thẳng từ nhật ký tập & thiền (nguồn gốc), không phụ thuộc sessionLog.
+  const exerciseMin = (data.workouts ?? [])
+    .filter((w) => w.date === today)
+    .reduce((a, w) => a + (w.minutes || 0), 0);
+  const meditationMin = (data.meditations ?? [])
+    .filter((m) => m.date === today)
+    .reduce((a, m) => a + (m.minutes || 0), 0);
   const studyMin = study.filter((t) => t.completed).reduce((a, t) => a + (t.minutes || 0), 0);
 
   const areas = [
@@ -1339,14 +1343,14 @@ export function TodayPanel() {
       tab: "fitness",
       icon: "💪",
       title: "Tập thể dục",
-      stat: `${minOf("exercise")} phút hôm nay`,
+      stat: `${exerciseMin} phút hôm nay`,
       next: [],
     },
     {
       tab: "meditation",
       icon: "🧘",
       title: "Thiền",
-      stat: `${minOf("meditation")} phút hôm nay`,
+      stat: `${meditationMin} phút hôm nay`,
       next: [],
     },
   ];

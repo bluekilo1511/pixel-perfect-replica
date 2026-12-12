@@ -1124,6 +1124,8 @@ export function normalizeNotes(raw: unknown): NoteItem[] {
 }
 
 /** Keeps the last 400 focus-session entries and drops malformed rows from old files. */
+const SESSION_KINDS: SessionKind[] = ["pomodoro", "warmup", "exercise", "meditation", "custom"];
+
 function normalizeSessionLog(raw: unknown): SessionEntry[] {
   if (!Array.isArray(raw)) return [];
   const rows = raw.filter((s): s is Record<string, unknown> => !!s && typeof s === "object");
@@ -1136,13 +1138,23 @@ function normalizeSessionLog(raw: unknown): SessionEntry[] {
           ? s["subject"].trim().slice(0, 24)
           : undefined;
       const interruptions = Math.max(0, Math.round(num(s["interruptions"], 0)));
+      const rawKind = s["kind"];
+      let kind: SessionKind = SESSION_KINDS.includes(rawKind as SessionKind)
+        ? (rawKind as SessionKind)
+        : "pomodoro";
+      // Bản cũ từng ép mọi phiên thành "pomodoro" khi tải lại → khôi phục phiên tập/thiền.
+      if (kind === "pomodoro" && subject === "Thể dục") kind = "exercise";
+      if (kind === "pomodoro" && subject === "Thiền định") kind = "meditation";
+      const taskId =
+        typeof s["taskId"] === "string" && s["taskId"] ? (s["taskId"] as string) : undefined;
       return {
         at: s["at"] as string,
         minutes: num(s["minutes"], 0),
-        kind: s["kind"] === "warmup" ? ("warmup" as const) : ("pomodoro" as const),
+        kind,
         ...(mood >= 1 ? { mood } : {}),
         ...(subject ? { subject } : {}),
         ...(interruptions > 0 ? { interruptions } : {}),
+        ...(taskId ? { taskId } : {}),
       };
     })
     .slice(-400);
