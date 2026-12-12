@@ -42,17 +42,23 @@ const DICE = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
 /** Shared round plumbing: pay entry, settle, toast/FX. */
 function useRound() {
-  const { data, update } = useTracker();
+  const { update } = useTracker();
   const today = dateStr();
 
+  // Checked against the latest data inside the update, so a fast double click
+  // can never start a second round without paying for it.
   const begin = (bet: number): boolean => {
-    const why = cannotPlay(data.game, data.game.casino, bet, today);
-    if (why) {
-      toast.error(why, { id: "casino-err" });
-      return false;
-    }
-    update((d) => startCasinoRound(d, bet));
-    return true;
+    let why: string | null = null;
+    let ok = false;
+    update((d) => {
+      why = cannotPlay(d.game, d.game.casino, bet, today);
+      if (why) return d;
+      const next = startCasinoRound(d, bet);
+      ok = next !== d;
+      return next;
+    });
+    if (!ok) toast.error(why ?? "Không đủ vé hoặc xu để vào bàn", { id: "casino-err" });
+    return ok;
   };
 
   const settle = (game: CasinoGame, bet: number, payout: number, note: string) => {
@@ -68,7 +74,7 @@ function useRound() {
       ting();
       toast(`${CASINO_GAME_LABEL[game]}: ${note} · hoà, hoàn ${bet} 😺`, { id: "casino-result" });
     } else {
-      toast(`${CASINO_GAME_LABEL[game]}: ${note} · −${bet} 😺`, { id: "casino-result" });
+      toast(`${CASINO_GAME_LABEL[game]}: ${note} · −${bet - payout} 😺`, { id: "casino-result" });
     }
   };
 
@@ -364,7 +370,7 @@ function Mines() {
   };
 
   const pick = (i: number) => {
-    if (!mines || over || opened.includes(i)) return;
+    if (!active.current || !mines || over || opened.includes(i)) return;
     if (mines.includes(i)) {
       setOpened((o) => [...o, i]);
       setOver("boom");
@@ -379,7 +385,7 @@ function Mines() {
   };
 
   const cashOut = (safe = opened.length) => {
-    if (!mines || over || safe === 0) return;
+    if (!active.current || !mines || over || safe === 0) return;
     const m = minesMultiplier(mines.length, safe);
     setOver("cashed");
     active.current = false;
@@ -519,14 +525,20 @@ function Blackjack() {
     if (isBlackjack(p) || isBlackjack(d)) end(p, d, bet);
   };
 
+  // Every action checks the round is still live, so a double click can't settle it twice.
   const hit = () => {
+    if (!active.current) return;
     const p = [...player, drawCard()];
     setPlayer(p);
     if (handValue(p) > 21) end(p, dealer, lockedBet);
   };
-  const stand = () => end(player, dealerPlay(dealer), lockedBet);
+  const stand = () => {
+    if (!active.current) return;
+    end(player, dealerPlay(dealer), lockedBet);
+  };
   const double = () => {
     // Doubling is part of the same round: no extra ticket, just the extra stake.
+    if (!active.current) return;
     if (data.game.catCoins < lockedBet) {
       toast.error("Không đủ 😺 để gấp đôi", { id: "casino-err" });
       return;

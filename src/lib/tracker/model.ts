@@ -1304,7 +1304,15 @@ export function completeTask(
   const earned = Math.round(r.xp * mult * xpMult);
   const { game, levelsGained } = addXp(data.game, earned);
   // Daily boss: every completed (non-chore) task deals damage (5 tasks defeat it, reward once/day).
-  const tasksToday = (data.dailyStats[today]?.tasks ?? 0) + 1;
+  // Chores never hit the boss, so only completed non-chore tasks of today count.
+  const tasksToday =
+    data.tasks.filter(
+      (t) =>
+        t.completed &&
+        !isChoreTask(t) &&
+        !!t.completedAt &&
+        dateStr(new Date(t.completedAt)) === today,
+    ).length + 1;
   const prevBoss: DailyBossState =
     data.dailyBoss.date === today ? data.dailyBoss : defaultDailyBoss();
   const bossDefeated =
@@ -1409,7 +1417,8 @@ export function adjustCompletedTaskMinutes(
   const diff = safeNewMinutes - oldMinutes;
   if (diff === 0) return data;
 
-  const today = task.date;
+  // Stats were booked on the day the task was completed, not the day it was planned for.
+  const today = task.completedAt ? dateStr(new Date(task.completedAt)) : task.date;
   const currentDayStats = data.dailyStats[today];
   const nextDailyStats = currentDayStats
     ? {
@@ -1419,25 +1428,44 @@ export function adjustCompletedTaskMinutes(
           focusMin: Math.max(0, (currentDayStats.focusMin ?? 0) + diff),
         },
       }
-    : data.dailyStats;
+    : diff > 0
+      ? bumpStats(data.dailyStats, today, { focusMin: diff })
+      : data.dailyStats;
 
   // Update sessionLog entry matching this task
-  const nextSessionLog = data.sessionLog.map((s) => {
-    if (s.taskId === taskId || (task.completedAt && s.at === task.completedAt)) {
-      return { ...s, minutes: safeNewMinutes };
-    }
-    return s;
-  });
+  const hasSession = data.sessionLog.some(
+    (s) => s.taskId === taskId || (!!task.completedAt && s.at === task.completedAt),
+  );
+  const nextSessionLog = hasSession
+    ? data.sessionLog.map((s) => {
+        if (s.taskId === taskId || (task.completedAt && s.at === task.completedAt)) {
+          return { ...s, minutes: safeNewMinutes };
+        }
+        return s;
+      })
+    : [
+        ...data.sessionLog,
+        {
+          at: task.completedAt ?? new Date().toISOString(),
+          minutes: safeNewMinutes,
+          kind: (task.kind === "pomodoro" ? "pomodoro" : "custom") as SessionKind,
+          taskId: task.id,
+          ...(task.subject ? { subject: task.subject } : {}),
+        },
+      ].slice(-400);
 
-  // Update lifetime achievements
+  // Lifetime focus minutes only ever counted pomodoro tasks (see completeTask).
   const lifetime = data.achievements.lifetime;
-  const nextAchievements = {
-    ...data.achievements,
-    lifetime: {
-      ...lifetime,
-      focusMin: Math.max(0, (lifetime.focusMin ?? 0) + diff),
-    },
-  };
+  const nextAchievements =
+    task.kind === "pomodoro"
+      ? {
+          ...data.achievements,
+          lifetime: {
+            ...lifetime,
+            focusMin: Math.max(0, (lifetime.focusMin ?? 0) + diff),
+          },
+        }
+      : data.achievements;
 
   const nextTasks = data.tasks.map((t) => {
     if (t.id === taskId) {
@@ -1456,6 +1484,63 @@ export function adjustCompletedTaskMinutes(
     dailyStats: nextDailyStats,
     sessionLog: nextSessionLog,
     achievements: nextAchievements,
+  };
+}
+
+/**
+ * Undo of a completion: puts the task back to unfinished and takes back what
+ * completing it booked (day stats, focus session, coins, gems, tickets), so
+ * completing it again does not count the minutes or pay out twice.
+ * XP, pet growth and dropped materials stay (they cannot be cleanly rolled back).
+ */
+export function uncompleteTask(data: AppData, taskId: string, restore?: Task): AppData {
+  const task = data.tasks.find((t) => t.id === taskId);
+  if (!task || !task.completed) return data;
+  const day = task.completedAt ? dateStr(new Date(task.completedAt)) : task.date;
+  const r = isChoreTask(task) ? choreRewardFor(task.minutes) : rewardFor(task.kind);
+  const cur = data.dailyStats[day];
+  const dailyStats = cur
+    ? {
+        ...data.dailyStats,
+        [day]: {
+          ...cur,
+          tasks: Math.max(0, cur.tasks - 1),
+          focusMin: Math.max(0, cur.focusMin - Math.max(0, task.minutes)),
+          pomodoros:
+            task.kind === "pomodoro" && task.minutes > 0
+              ? Math.max(0, cur.pomodoros - 1)
+              : cur.pomodoros,
+        },
+      }
+    : data.dailyStats;
+  const planned = task.plannedMinutes ?? task.minutes;
+  const back: Task = restore
+    ? { ...restore, completed: false, rewardClaimed: false, completedAt: null }
+    : (() => {
+        const { plannedMinutes: _pm, ...rest } = task;
+        return {
+          ...rest,
+          completed: false,
+          rewardClaimed: false,
+          completedAt: null,
+          minutes: planned,
+          remainingSeconds: planned * 60,
+        };
+      })();
+  const g = data.game;
+  return {
+    ...data,
+    dailyStats,
+    sessionLog: data.sessionLog.filter(
+      (s) => !(s.taskId === taskId || (!!task.completedAt && s.at === task.completedAt)),
+    ),
+    game: {
+      ...g,
+      catCoins: Math.max(0, g.catCoins - r.cat),
+      lizardGems: Math.max(0, g.lizardGems - r.lizard),
+      spinTickets: Math.max(0, g.spinTickets - r.spins),
+    },
+    tasks: data.tasks.map((t) => (t.id === taskId ? back : t)),
   };
 }
 
@@ -1978,6 +2063,7 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
       ...next,
       tasks: next.tasks
         .filter((t) => !(t.pinned && t.date < today) || keep.has(t.id))
+
         .map((t) => {
           if (!keep.has(t.id)) return t;
           const restoredMinutes = t.plannedMinutes ?? t.minutes;

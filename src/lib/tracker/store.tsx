@@ -18,6 +18,9 @@ import {
   completePomodoroSession,
   completeTask,
   adjustCompletedTaskMinutes,
+  uncompleteTask,
+  isChoreTask,
+  choreRewardFor,
   dateStr,
   defaultData,
   claimDailySalary,
@@ -167,12 +170,22 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
    * are journalled automatically no matter which feature granted the XP
    * (tasks, treats, potions, the market…).
    */
+  /**
+   * The latest committed data, updated synchronously. React only runs a state
+   * updater eagerly some of the time, so callers that read flags set inside
+   * their updater (rewarded, ok, drops…) used to miss toasts and return false
+   * at random. Applying the updater here, against this ref, makes it run
+   * immediately and in order, every time.
+   */
+  const latestData = useRef<AppData>(dataState);
   const setData = useCallback((action: SetStateAction<AppData>) => {
-    setDataState((d) => {
-      const next =
-        typeof action === "function" ? (action as (prev: AppData) => AppData)(d) : action;
-      return withPetLog(d, next);
-    });
+    const prev = latestData.current;
+    const next =
+      typeof action === "function" ? (action as (prev: AppData) => AppData)(prev) : action;
+    if (next === prev) return;
+    const logged = withPetLog(prev, next);
+    latestData.current = logged;
+    setDataState(logged);
   }, []);
   const data = dataState;
   const [ready, setReady] = useState(false);
@@ -191,7 +204,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const writer = useRef<ReturnType<typeof createWriter> | null>(null);
   const dataRef = useRef(data);
-  dataRef.current = data;
+  dataRef.current = latestData.current;
   const firstSave = useRef(true);
   const reminded = useRef<Set<string>>(
     (() => {
@@ -485,22 +498,25 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         finalTask !== null &&
         finalTask.minutes > 0 &&
         resolvedMinutes < finalTask.minutes;
+      const choreDone = !!finalTask && isChoreTask(finalTask);
+      const rewardText = choreDone
+        ? `+${choreRewardFor(resolvedMinutes ?? finalTask?.minutes ?? 0).cat} 😺`
+        : "+XP, +1 😺, +1 🎡";
       toast.success(
         isEarly && finalTask
-          ? `Hoàn thành sớm! Đã ghi nhận ${resolvedMinutes}p tập trung thực tế (kế hoạch ${finalTask.minutes}p). +XP, +1 😺, +1 🎡`
-          : "Hoàn thành! +XP, +1 😺, +1 🎡",
+          ? `Hoàn thành sớm! Đã ghi nhận ${resolvedMinutes}p tập trung thực tế (kế hoạch ${finalTask.minutes}p). ${rewardText}`
+          : `Hoàn thành! ${rewardText}`,
         {
           action: {
             label: "Hoàn tác",
             onClick: () => {
               if (!undoTask) return;
-              setData((d) => ({
-                ...d,
-                tasks: d.tasks.some((t) => t.id === id)
-                  ? d.tasks.map((t) => (t.id === id ? undoTask : t))
-                  : [...d.tasks, undoTask],
-              }));
-              toast("↩️ Đã trả lại nhiệm vụ (phần thưởng giữ nguyên)");
+              setData((d) =>
+                d.tasks.some((t) => t.id === id)
+                  ? uncompleteTask(d, id, undoTask)
+                  : { ...d, tasks: [...d.tasks, undoTask] },
+              );
+              toast("↩️ Đã trả lại nhiệm vụ (đã trừ lại phút, xu và vé của lần hoàn thành này)");
             },
           },
         },
