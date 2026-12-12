@@ -65,7 +65,8 @@ export function SubjectsCard() {
     <section className="glass p-5" aria-label="Môn học">
       <h2 className="mb-2 text-sm font-semibold">📚 Môn học</h2>
       <p className="mb-2 text-xs text-muted-foreground">
-        Bấm vào một môn để ghi chú, đánh dấu chủ điểm cần học lại / yếu / tốt. Đối với Cấp 2, các môn tích hợp như KHTN hay LS&ĐL đã tích hợp sẵn 4 cột Thường xuyên trong Sổ điểm.
+        Bấm vào một môn để ghi chú, đánh dấu chủ điểm cần học lại / yếu / tốt. Đối với Cấp 2, các
+        môn tích hợp như KHTN hay LS&ĐL đã tích hợp sẵn 4 cột Thường xuyên trong Sổ điểm.
       </p>
 
       <div className="mb-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2">
@@ -76,7 +77,8 @@ export function SubjectsCard() {
               Môn học Cấp 2 (THCS): Học môn lẻ, Sổ điểm & Thống kê tự gom tổ hợp
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              Bạn cứ giữ đầy đủ các môn lẻ (Lí, Hóa, Sinh, Sử, Địa) để gắn vào task và đếm giờ riêng. Trong Sổ điểm và Thống kê, app sẽ tự động tổng hợp vào KHTN và LS&ĐL.
+              Bạn cứ giữ đầy đủ các môn lẻ (Lí, Hóa, Sinh, Sử, Địa) để gắn vào task và đếm giờ
+              riêng. Trong Sổ điểm và Thống kê, app sẽ tự động tổng hợp vào KHTN và LS&ĐL.
             </p>
           </div>
         </div>
@@ -179,7 +181,8 @@ export function SubjectsCard() {
                       <strong>{cap2.subDisciplines.map((s) => s.name).join(", ")}</strong>.
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      Trong Sổ điểm, môn này có sẵn cấu trúc 4 cột Thường xuyên tương ứng với các phân môn gộp chung. Bạn không cần tạo thêm các môn riêng lẻ bên ngoài.
+                      Trong Sổ điểm, môn này có sẵn cấu trúc 4 cột Thường xuyên tương ứng với các
+                      phân môn gộp chung. Bạn không cần tạo thêm các môn riêng lẻ bên ngoài.
                     </p>
                   </div>
                 );
@@ -243,8 +246,8 @@ export function SubjectsCard() {
               return (
                 <>
                   <p className="mb-1.5 text-[11px] text-muted-foreground">
-                    Ghép 2–3 môn thành một (dành cho Cấp 3 hoặc ghép tuỳ ý). TKB, thi và học trước bài
-                    mai vẫn dùng tên tổ hợp; sổ điểm giữ riêng từng môn thành viên.
+                    Ghép 2–3 môn thành một (dành cho Cấp 3 hoặc ghép tuỳ ý). TKB, thi và học trước
+                    bài mai vẫn dùng tên tổ hợp; sổ điểm giữ riêng từng môn thành viên.
                   </p>
                   {candidates.length >= COMBO_MEMBERS_MIN ? (
                     <>

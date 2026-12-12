@@ -42,7 +42,6 @@ describe("dueReminders", () => {
     expect(due).toHaveLength(1);
     expect(due[0]!.hhmm).toBe("13:50");
   });
-
 });
 
 describe("pruneFiredKeys", () => {

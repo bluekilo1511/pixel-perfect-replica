@@ -64,7 +64,8 @@ const THEME_MAP: Record<
     text: "text-[#3d2a1a] dark:text-[#f3e5ce]",
     border: "border-[#d8be8a]/60 dark:border-[#8f6d3f]/60",
     accent: "bg-[#8b4513]/15 text-[#8b4513] dark:bg-[#e2a868]/20 dark:text-[#e2a868]",
-    quoteBg: "bg-[#8b4513]/10 dark:bg-[#e2a868]/10 border-l-4 border-[#8b4513] dark:border-[#e2a868]",
+    quoteBg:
+      "bg-[#8b4513]/10 dark:bg-[#e2a868]/10 border-l-4 border-[#8b4513] dark:border-[#e2a868]",
   },
   cosmic: {
     label: "Đêm Vũ Trụ",
@@ -92,7 +93,11 @@ const THEME_MAP: Record<
   },
 };
 
-export function SecretManifestoModal({ open, onClose, petName = "Thú cưng" }: SecretManifestoModalProps) {
+export function SecretManifestoModal({
+  open,
+  onClose,
+  petName = "Thú cưng",
+}: SecretManifestoModalProps) {
   const [data, setData] = useState<SecretManifesto>(loadSecretManifesto);
   const [isEditing, setIsEditing] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
@@ -231,7 +236,11 @@ export function SecretManifestoModal({ open, onClose, petName = "Thú cưng" }: 
               title={privacyBlur ? "Hiện chữ rõ" : "Làm mờ để riêng tư"}
               aria-label="Chế độ riêng tư"
             >
-              {privacyBlur ? <EyeOff className="size-4 text-amber-400" /> : <Eye className="size-4 opacity-70" />}
+              {privacyBlur ? (
+                <EyeOff className="size-4 text-amber-400" />
+              ) : (
+                <Eye className="size-4 opacity-70" />
+              )}
             </button>
 
             {/* Read / Edit switch */}
@@ -400,7 +409,8 @@ export function SecretManifestoModal({ open, onClose, petName = "Thú cưng" }: 
               {/* Decorative ending quote */}
               <div className={`p-4 rounded-2xl ${currentTheme.quoteBg} mt-6 space-y-1`}>
                 <p className="text-xs font-semibold italic opacity-90">
-                  "Lời hứa này được canh giữ cẩn mật bởi {petName}. Mỗi khi cảm thấy mệt mỏi, hãy giữ thú cưng 3 giây để nhìn lại ngọn hải đăng của chính mình."
+                  "Lời hứa này được canh giữ cẩn mật bởi {petName}. Mỗi khi cảm thấy mệt mỏi, hãy
+                  giữ thú cưng 3 giây để nhìn lại ngọn hải đăng của chính mình."
                 </p>
               </div>
             </div>

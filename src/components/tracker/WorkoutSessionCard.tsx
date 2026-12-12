@@ -70,7 +70,9 @@ function loadDraft(): WorkoutDraft {
     return {
       ...EMPTY,
       ...d,
-      items: d.items.filter((i) => i && typeof i.title === "string").map((i) => ({ ...i, key: i.key || newKey() })),
+      items: d.items
+        .filter((i) => i && typeof i.title === "string")
+        .map((i) => ({ ...i, key: i.key || newKey() })),
     };
   } catch {
     return EMPTY;
@@ -136,7 +138,10 @@ export const WorkoutSessionCard: React.FC<{
   const elapsed = elapsedOf(draft, now);
 
   const patchItem = (key: string, patch: Partial<DraftExercise>) =>
-    setDraft((d) => ({ ...d, items: d.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
+    setDraft((d) => ({
+      ...d,
+      items: d.items.map((i) => (i.key === key ? { ...i, ...patch } : i)),
+    }));
   const move = (idx: number, dir: -1 | 1) =>
     setDraft((d) => {
       const j = idx + dir;
@@ -145,7 +150,8 @@ export const WorkoutSessionCard: React.FC<{
       [arr[idx], arr[j]] = [arr[j]!, arr[idx]!];
       return { ...d, items: arr };
     });
-  const remove = (key: string) => setDraft((d) => ({ ...d, items: d.items.filter((i) => i.key !== key) }));
+  const remove = (key: string) =>
+    setDraft((d) => ({ ...d, items: d.items.filter((i) => i.key !== key) }));
 
   const addQuick = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +159,15 @@ export const WorkoutSessionCard: React.FC<{
     if (!t) return;
     setDraft((d) => ({
       ...d,
-      items: [...d.items, { key: newKey(), title: t, category: "other" as WorkoutCategory, minutes: Math.max(1, quickMin) }].slice(0, 30),
+      items: [
+        ...d.items,
+        {
+          key: newKey(),
+          title: t,
+          category: "other" as WorkoutCategory,
+          minutes: Math.max(1, quickMin),
+        },
+      ].slice(0, 30),
     }));
     setQuickTitle("");
   };
@@ -161,7 +175,12 @@ export const WorkoutSessionCard: React.FC<{
   const loadRoutine = (id: string) => {
     const r = routines.find((x) => x.id === id);
     if (!r) return;
-    if (draft.guided && !finishedAll && !window.confirm("Đang tập dở một buổi. Bỏ buổi đó để nạp giáo án mới?")) return;
+    if (
+      draft.guided &&
+      !finishedAll &&
+      !window.confirm("Đang tập dở một buổi. Bỏ buổi đó để nạp giáo án mới?")
+    )
+      return;
     setDraft({
       ...EMPTY,
       name: r.name,
@@ -184,7 +203,14 @@ export const WorkoutSessionCard: React.FC<{
     }
     const updating = !asNew && !!draft.routineId && routines.some((r) => r.id === draft.routineId);
     const id = updating ? draft.routineId! : uid("rtn");
-    const exercises = items.map(({ title, category, minutes, sets, reps, weightKg }) => ({ title, category, minutes, sets, reps, weightKg }));
+    const exercises = items.map(({ title, category, minutes, sets, reps, weightKg }) => ({
+      title,
+      category,
+      minutes,
+      sets,
+      reps,
+      weightKg,
+    }));
     update((d) => saveWorkoutRoutine(d, name, exercises, id));
     setDraft((d) => ({ ...d, name, routineId: id }));
     toast.success(updating ? `Đã cập nhật giáo án "${name}"` : `Đã lưu giáo án "${name}"`);
@@ -237,20 +263,42 @@ export const WorkoutSessionCard: React.FC<{
 
   const cancelGuided = () => {
     if (!window.confirm("Dừng buổi tập? Các bài đã làm sẽ không được lưu.")) return;
-    setDraft((d) => ({ ...d, guided: false, current: 0, elapsedSec: 0, runningSince: undefined, items: d.items.map((i) => ({ ...i, status: undefined, actualMin: undefined })) }));
+    setDraft((d) => ({
+      ...d,
+      guided: false,
+      current: 0,
+      elapsedSec: 0,
+      runningSince: undefined,
+      items: d.items.map((i) => ({ ...i, status: undefined, actualMin: undefined })),
+    }));
   };
 
   /** Lưu buổi: chế độ tập theo chuỗi → các bài đã xong (phút thực tế); không thì toàn bộ chuỗi theo phút dự kiến. */
   const saveSession = () => {
     const list = draft.guided
-      ? items.filter((i) => i.status === "done").map((i) => ({ ...i, minutes: i.actualMin ?? i.minutes }))
+      ? items
+          .filter((i) => i.status === "done")
+          .map((i) => ({ ...i, minutes: i.actualMin ?? i.minutes }))
       : items;
     if (!list.length) {
       toast.error("Chưa có bài nào hoàn thành để lưu.");
       return;
     }
-    if (!draft.guided && !window.confirm(`Lưu cả buổi ${list.length} bài · ${routineTotalMinutes(list)} phút (theo số phút đã nhập)?`)) return;
-    const payload = list.map(({ title, category, minutes, sets, reps, weightKg }) => ({ title, category, minutes, sets, reps, weightKg }));
+    if (
+      !draft.guided &&
+      !window.confirm(
+        `Lưu cả buổi ${list.length} bài · ${routineTotalMinutes(list)} phút (theo số phút đã nhập)?`,
+      )
+    )
+      return;
+    const payload = list.map(({ title, category, minutes, sets, reps, weightKg }) => ({
+      title,
+      category,
+      minutes,
+      sets,
+      reps,
+      weightKg,
+    }));
     const sessionName = draft.name || "Buổi tập";
     update((d) => logWorkoutSession(d, sessionName, payload).data);
     const totalMin = payload.reduce((a, e) => a + Math.max(1, Math.round(e.minutes)), 0);
@@ -259,11 +307,18 @@ export const WorkoutSessionCard: React.FC<{
       description: `+${totalXp} XP cho Bé Cưng 🐾`,
     });
     // Giữ nguyên chuỗi để lần sau tập tiếp, chỉ reset trạng thái.
-    setDraft((d) => ({ ...d, guided: false, current: 0, elapsedSec: 0, runningSince: undefined, items: d.items.map((i) => ({ ...i, status: undefined, actualMin: undefined })) }));
+    setDraft((d) => ({
+      ...d,
+      guided: false,
+      current: 0,
+      elapsedSec: 0,
+      runningSince: undefined,
+      items: d.items.map((i) => ({ ...i, status: undefined, actualMin: undefined })),
+    }));
   };
 
   const doneCount = items.filter((i) => i.status === "done").length;
-  const doneMin = items.reduce((a, i) => a + (i.status === "done" ? i.actualMin ?? 0 : 0), 0);
+  const doneMin = items.reduce((a, i) => a + (i.status === "done" ? (i.actualMin ?? 0) : 0), 0);
 
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5 shadow-sm space-y-4">
@@ -288,7 +343,9 @@ export const WorkoutSessionCard: React.FC<{
               <div
                 key={r.id}
                 className={`group flex items-center rounded-lg border text-xs transition ${
-                  draft.routineId === r.id ? "border-primary bg-primary/10" : "border-border/70 bg-background"
+                  draft.routineId === r.id
+                    ? "border-primary bg-primary/10"
+                    : "border-border/70 bg-background"
                 }`}
               >
                 <button
@@ -332,14 +389,20 @@ export const WorkoutSessionCard: React.FC<{
                 {cur.sets && cur.reps ? ` · ${cur.sets} hiệp × ${cur.reps} reps` : ""}
                 {cur.weightKg ? ` · ${cur.weightKg} kg` : ""}
               </p>
-              <div className="text-4xl font-black font-mono tracking-wider text-foreground">{fmt(elapsed)}</div>
+              <div className="text-4xl font-black font-mono tracking-wider text-foreground">
+                {fmt(elapsed)}
+              </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={togglePause}
                   className="px-3.5 py-2 rounded-xl bg-secondary text-secondary-foreground font-semibold text-sm flex items-center gap-1.5"
                 >
-                  {draft.runningSince ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  {draft.runningSince ? (
+                    <Pause className="w-4 h-4" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
                   {draft.runningSince ? "Tạm dừng" : "Tiếp tục"}
                 </button>
                 <button
@@ -358,7 +421,9 @@ export const WorkoutSessionCard: React.FC<{
                 </button>
               </div>
               {items[draft.current + 1] && (
-                <p className="text-[11px] text-muted-foreground">Tiếp theo: {items[draft.current + 1]!.title}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Tiếp theo: {items[draft.current + 1]!.title}
+                </p>
               )}
             </>
           ) : (
@@ -379,7 +444,11 @@ export const WorkoutSessionCard: React.FC<{
             >
               <CheckCircle2 className="w-4 h-4" /> Lưu buổi ({doneCount} bài · {doneMin}p)
             </button>
-            <button type="button" onClick={cancelGuided} className="px-3 py-2 text-xs text-muted-foreground hover:text-destructive">
+            <button
+              type="button"
+              onClick={cancelGuided}
+              className="px-3 py-2 text-xs text-muted-foreground hover:text-destructive"
+            >
               Hủy buổi
             </button>
           </div>
@@ -389,7 +458,8 @@ export const WorkoutSessionCard: React.FC<{
       {/* Danh sách bài */}
       {items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
-          Chưa có bài nào. Thêm nhanh ở dưới, hoặc điền form "Ghi nhận bài tập" rồi bấm <b>Thêm vào chuỗi</b>.
+          Chưa có bài nào. Thêm nhanh ở dưới, hoặc điền form "Ghi nhận bài tập" rồi bấm{" "}
+          <b>Thêm vào chuỗi</b>.
         </div>
       ) : (
         <ol className="space-y-1.5">
@@ -411,9 +481,13 @@ export const WorkoutSessionCard: React.FC<{
                 <span className="w-5 text-center text-xs font-bold text-muted-foreground">
                   {it.status === "done" ? "✓" : it.status === "skipped" ? "–" : idx + 1}
                 </span>
-                <span className={`min-w-0 flex-1 font-semibold text-foreground ${it.status === "skipped" ? "line-through" : ""}`}>
+                <span
+                  className={`min-w-0 flex-1 font-semibold text-foreground ${it.status === "skipped" ? "line-through" : ""}`}
+                >
                   {it.title}
-                  <span className="ml-1.5 text-[10px] font-medium uppercase text-muted-foreground">{CATEGORY_LABEL[it.category]}</span>
+                  <span className="ml-1.5 text-[10px] font-medium uppercase text-muted-foreground">
+                    {CATEGORY_LABEL[it.category]}
+                  </span>
                 </span>
                 {draft.guided ? (
                   <span className="text-xs text-muted-foreground">
@@ -427,7 +501,11 @@ export const WorkoutSessionCard: React.FC<{
                         min={1}
                         max={300}
                         value={it.minutes}
-                        onChange={(e) => patchItem(it.key, { minutes: Math.max(1, Math.min(300, Number(e.target.value) || 1)) })}
+                        onChange={(e) =>
+                          patchItem(it.key, {
+                            minutes: Math.max(1, Math.min(300, Number(e.target.value) || 1)),
+                          })
+                        }
                         className="w-14 rounded-lg border border-input bg-background px-1.5 py-1 text-xs text-foreground"
                         aria-label="Số phút"
                       />
@@ -453,13 +531,30 @@ export const WorkoutSessionCard: React.FC<{
                       aria-label="Reps mỗi hiệp"
                     />
                     <div className="flex items-center">
-                      <button type="button" onClick={() => move(idx, -1)} disabled={idx === 0} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label="Lên">
+                      <button
+                        type="button"
+                        onClick={() => move(idx, -1)}
+                        disabled={idx === 0}
+                        className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                        aria-label="Lên"
+                      >
                         <ChevronUp className="w-4 h-4" />
                       </button>
-                      <button type="button" onClick={() => move(idx, 1)} disabled={idx === items.length - 1} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30" aria-label="Xuống">
+                      <button
+                        type="button"
+                        onClick={() => move(idx, 1)}
+                        disabled={idx === items.length - 1}
+                        className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                        aria-label="Xuống"
+                      >
                         <ChevronDown className="w-4 h-4" />
                       </button>
-                      <button type="button" onClick={() => remove(it.key)} className="p-1 text-muted-foreground hover:text-destructive" aria-label="Bỏ khỏi chuỗi">
+                      <button
+                        type="button"
+                        onClick={() => remove(it.key)}
+                        className="p-1 text-muted-foreground hover:text-destructive"
+                        aria-label="Bỏ khỏi chuỗi"
+                      >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -489,7 +584,10 @@ export const WorkoutSessionCard: React.FC<{
               className="w-16 rounded-xl border border-input bg-background px-2 py-2 text-sm text-foreground"
               aria-label="Số phút"
             />
-            <button type="submit" className="rounded-xl bg-secondary px-3 text-sm font-semibold text-secondary-foreground">
+            <button
+              type="submit"
+              className="rounded-xl bg-secondary px-3 text-sm font-semibold text-secondary-foreground"
+            >
               Thêm
             </button>
           </form>
@@ -516,10 +614,15 @@ export const WorkoutSessionCard: React.FC<{
                 onClick={() => saveRoutine(false)}
                 className="px-3 py-2 rounded-xl border border-border text-sm font-semibold text-foreground flex items-center gap-1.5 hover:bg-accent"
               >
-                <Save className="w-4 h-4" /> {draft.routineId ? "Cập nhật giáo án" : "Lưu thành giáo án"}
+                <Save className="w-4 h-4" />{" "}
+                {draft.routineId ? "Cập nhật giáo án" : "Lưu thành giáo án"}
               </button>
               {draft.routineId && (
-                <button type="button" onClick={() => saveRoutine(true)} className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground">
+                <button
+                  type="button"
+                  onClick={() => saveRoutine(true)}
+                  className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground"
+                >
                   Lưu bản mới
                 </button>
               )}

@@ -122,10 +122,15 @@ describe("workout tracking", () => {
     expect(lastSession?.minutes).toBe(25);
     expect(lastSession?.subject).toBe("Thể dục");
   });
-
 });
 
-import { logWorkoutSession, saveWorkoutRoutine, deleteWorkoutRoutine, defaultData as __dd, migrate as __mig } from "./model";
+import {
+  logWorkoutSession,
+  saveWorkoutRoutine,
+  deleteWorkoutRoutine,
+  defaultData as __dd,
+  migrate as __mig,
+} from "./model";
 import { countWorkoutSessions, calculateWorkoutStats as __stats } from "./workout";
 
 describe("workout sessions & routines", () => {
@@ -147,11 +152,21 @@ describe("workout sessions & routines", () => {
   });
 
   it("saves, updates and deletes routines and survives migration", () => {
-    let d = saveWorkoutRoutine(__dd(), "Cardio sáng", [{ title: "Chạy bộ", category: "cardio", minutes: 20 }], "rtn_a");
-    d = saveWorkoutRoutine(d, "Cardio sáng 2", [
-      { title: "Chạy bộ", category: "cardio", minutes: 20 },
-      { title: "Nhảy dây", category: "cardio", minutes: 10 },
-    ], "rtn_a");
+    let d = saveWorkoutRoutine(
+      __dd(),
+      "Cardio sáng",
+      [{ title: "Chạy bộ", category: "cardio", minutes: 20 }],
+      "rtn_a",
+    );
+    d = saveWorkoutRoutine(
+      d,
+      "Cardio sáng 2",
+      [
+        { title: "Chạy bộ", category: "cardio", minutes: 20 },
+        { title: "Nhảy dây", category: "cardio", minutes: 10 },
+      ],
+      "rtn_a",
+    );
     expect(d.workoutRoutines).toHaveLength(1);
     expect(d.workoutRoutines?.[0]?.exercises).toHaveLength(2);
     const restored = __mig(JSON.parse(JSON.stringify(d)));

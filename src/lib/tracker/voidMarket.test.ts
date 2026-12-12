@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultData, makeTask } from "./model";
-import {
-  isTaskStale,
-  calculateVoidReward,
-  sacrificeTask,
-  sacrificeAllStale,
-} from "./voidMarket";
+import { isTaskStale, calculateVoidReward, sacrificeTask, sacrificeAllStale } from "./voidMarket";
 
 describe("voidMarket", () => {
   const today = "2026-11-16";

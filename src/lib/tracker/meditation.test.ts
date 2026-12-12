@@ -78,5 +78,4 @@ describe("meditation tracking", () => {
     expect(lastSession?.minutes).toBe(10);
     expect(lastSession?.subject).toBe("Thiền định");
   });
-
 });

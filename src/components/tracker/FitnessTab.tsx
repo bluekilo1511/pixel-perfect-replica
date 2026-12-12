@@ -72,9 +72,14 @@ export const FitnessTab: React.FC = () => {
 
     // Chỉ tính đúng số phút tập thực tế, không nhân theo hiệp hay reps
     const durationMin = Math.max(1, Math.round(Number(minutes) || 1));
-    const parsedSets = sets.trim() && !Number.isNaN(Number(sets)) && Number(sets) > 0 ? Number(sets) : undefined;
-    const parsedReps = reps.trim() && !Number.isNaN(Number(reps)) && Number(reps) > 0 ? Number(reps) : undefined;
-    const parsedWeight = weightKg.trim() && !Number.isNaN(Number(weightKg)) && Number(weightKg) > 0 ? Number(weightKg) : undefined;
+    const parsedSets =
+      sets.trim() && !Number.isNaN(Number(sets)) && Number(sets) > 0 ? Number(sets) : undefined;
+    const parsedReps =
+      reps.trim() && !Number.isNaN(Number(reps)) && Number(reps) > 0 ? Number(reps) : undefined;
+    const parsedWeight =
+      weightKg.trim() && !Number.isNaN(Number(weightKg)) && Number(weightKg) > 0
+        ? Number(weightKg)
+        : undefined;
 
     const earnedXp = workoutXp(durationMin);
 
@@ -130,7 +135,9 @@ export const FitnessTab: React.FC = () => {
     const elapsedMinutes = Math.max(1, Math.round(timerSeconds / 60));
     setMinutes(elapsedMinutes);
     setIsTimerRunning(false);
-    toast.info(`Đã đếm được ${elapsedMinutes} phút tập thực tế! Kiểm tra lại thông tin và bấm Lưu bài tập.`);
+    toast.info(
+      `Đã đếm được ${elapsedMinutes} phút tập thực tế! Kiểm tra lại thông tin và bấm Lưu bài tập.`,
+    );
   };
 
   const handleDelete = (id: string, name: string) => {
@@ -141,47 +148,57 @@ export const FitnessTab: React.FC = () => {
   };
 
   const renderRow = (w: WorkoutEntry) => (
-              <div
-                key={w.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-foreground">{w.title}</span>
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
-                      {CATEGORY_LABEL[w.category] ?? w.category}
-                    </span>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                      +{w.xpEarned} XP
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
-                    <span>{w.date}</span>
-                    <span className="font-medium text-foreground">• {w.minutes} phút tập</span>
-                    {w.sets && w.reps && (
-                      <span className="text-muted-foreground/80">• ({w.sets} hiệp × {w.reps} reps)</span>
-                    )}
-                    {w.weightKg && <span>• Tạ {w.weightKg} kg</span>}
-                    {w.notes && <span className="italic text-foreground/80">"{w.notes}"</span>}
-                  </div>
-                </div>
+    <div
+      key={w.id}
+      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
+    >
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-sm text-foreground">{w.title}</span>
+          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
+            {CATEGORY_LABEL[w.category] ?? w.category}
+          </span>
+          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            +{w.xpEarned} XP
+          </span>
+        </div>
+        <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+          <span>{w.date}</span>
+          <span className="font-medium text-foreground">• {w.minutes} phút tập</span>
+          {w.sets && w.reps && (
+            <span className="text-muted-foreground/80">
+              • ({w.sets} hiệp × {w.reps} reps)
+            </span>
+          )}
+          {w.weightKg && <span>• Tạ {w.weightKg} kg</span>}
+          {w.notes && <span className="italic text-foreground/80">"{w.notes}"</span>}
+        </div>
+      </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(w.id, w.title)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                    title="Xóa bài tập này"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+      <div className="flex items-center gap-2 self-end sm:self-center">
+        <button
+          type="button"
+          onClick={() => handleDelete(w.id, w.title)}
+          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+          title="Xóa bài tập này"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
   );
 
   type HistoryGroup =
     | { kind: "single"; entry: WorkoutEntry }
-    | { kind: "session"; id: string; name: string; date: string; entries: WorkoutEntry[]; minutes: number; xp: number };
+    | {
+        kind: "session";
+        id: string;
+        name: string;
+        date: string;
+        entries: WorkoutEntry[];
+        minutes: number;
+        xp: number;
+      };
   const historyGroups: HistoryGroup[] = [];
   {
     const seen = new Map<string, Extract<HistoryGroup, { kind: "session" }>>();
@@ -192,7 +209,15 @@ export const FitnessTab: React.FC = () => {
       }
       let g = seen.get(w.sessionId);
       if (!g) {
-        g = { kind: "session", id: w.sessionId, name: w.sessionName || "Buổi tập", date: w.date, entries: [], minutes: 0, xp: 0 };
+        g = {
+          kind: "session",
+          id: w.sessionId,
+          name: w.sessionName || "Buổi tập",
+          date: w.date,
+          entries: [],
+          minutes: 0,
+          xp: 0,
+        };
         seen.set(w.sessionId, g);
         historyGroups.push(g);
       }
@@ -204,7 +229,10 @@ export const FitnessTab: React.FC = () => {
 
   const handleDeleteSession = (sessionId: string, name: string) => {
     if (window.confirm(`Xóa toàn bộ buổi "${name}" khỏi nhật ký?`)) {
-      update((prev) => ({ ...prev, workouts: (prev.workouts ?? []).filter((w) => w.sessionId !== sessionId) }));
+      update((prev) => ({
+        ...prev,
+        workouts: (prev.workouts ?? []).filter((w) => w.sessionId !== sessionId),
+      }));
       toast.success("Đã xóa buổi tập");
     }
   };
@@ -227,7 +255,8 @@ export const FitnessTab: React.FC = () => {
             Khu Rèn Luyện Thể Lực & Sức Khỏe
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Tính đúng thời gian tập luyện thực tế (không nhân theo hiệp/rep), giúp duy trì thể lực và nhận thưởng XP cho Bé Cưng!
+            Tính đúng thời gian tập luyện thực tế (không nhân theo hiệp/rep), giúp duy trì thể lực
+            và nhận thưởng XP cho Bé Cưng!
           </p>
         </div>
 
@@ -239,7 +268,9 @@ export const FitnessTab: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
             <Activity className="w-4 h-4" />
-            <span>{stats.todayWorkoutsCount ?? stats.todayMinutes > 0 ? "Đã tập hôm nay" : "Chưa tập"}</span>
+            <span>
+              {(stats.todayWorkoutsCount ?? stats.todayMinutes > 0) ? "Đã tập hôm nay" : "Chưa tập"}
+            </span>
           </div>
         </div>
       </div>
@@ -252,7 +283,8 @@ export const FitnessTab: React.FC = () => {
             Tổng thời gian tập
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalMinutes} <span className="text-sm font-normal text-muted-foreground">phút</span>
+            {stats.totalMinutes}{" "}
+            <span className="text-sm font-normal text-muted-foreground">phút</span>
           </div>
           <p className="text-[11px] text-muted-foreground/80 mt-1">Chỉ tính phút thực tế</p>
         </div>
@@ -263,7 +295,8 @@ export const FitnessTab: React.FC = () => {
             Tổng số buổi tập
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalSessions} <span className="text-sm font-normal text-muted-foreground">buổi</span>
+            {stats.totalSessions}{" "}
+            <span className="text-sm font-normal text-muted-foreground">buổi</span>
           </div>
           <p className="text-[11px] text-muted-foreground/80 mt-1">Đã lưu trong lịch sử</p>
         </div>
@@ -274,7 +307,8 @@ export const FitnessTab: React.FC = () => {
             Thời gian hôm nay
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.todayMinutes} <span className="text-sm font-normal text-muted-foreground">phút</span>
+            {stats.todayMinutes}{" "}
+            <span className="text-sm font-normal text-muted-foreground">phút</span>
           </div>
           <p className="text-[11px] text-muted-foreground/80 mt-1">Cộng dồn trong ngày</p>
         </div>
@@ -285,7 +319,8 @@ export const FitnessTab: React.FC = () => {
             Ngày rèn luyện
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.activeDays} <span className="text-sm font-normal text-muted-foreground">ngày</span>
+            {stats.activeDays}{" "}
+            <span className="text-sm font-normal text-muted-foreground">ngày</span>
           </div>
           <p className="text-[11px] text-muted-foreground/80 mt-1">Duy trì thói quen</p>
         </div>
@@ -365,7 +400,9 @@ export const FitnessTab: React.FC = () => {
               <div className="space-y-1.5 sm:col-span-2">
                 <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                   <span>Thời gian tập thực tế (phút) *</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Chỉ tính đúng số phút này</span>
+                  <span className="text-[10px] text-muted-foreground font-normal">
+                    Chỉ tính đúng số phút này
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -379,7 +416,9 @@ export const FitnessTab: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Số hiệp (tùy chọn)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Số hiệp (tùy chọn)
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -392,7 +431,9 @@ export const FitnessTab: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Reps/hiệp (tùy chọn)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Reps/hiệp (tùy chọn)
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -407,7 +448,9 @@ export const FitnessTab: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Mức tạ (kg - tùy chọn)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Mức tạ (kg - tùy chọn)
+                </label>
                 <input
                   type="number"
                   step="0.5"
@@ -421,7 +464,9 @@ export const FitnessTab: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Ghi chú thêm (tùy chọn)</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Ghi chú thêm (tùy chọn)
+                </label>
                 <input
                   type="text"
                   placeholder="Cảm giác cơ bắp, mức tạ tăng thêm..."
@@ -468,7 +513,9 @@ export const FitnessTab: React.FC = () => {
                 {formatTimer(timerSeconds)}
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                {isTimerRunning ? "Đang đếm giờ rèn luyện... Cố lên!" : "Bấm Bắt đầu khi vào hiệp tập để lấy đúng số phút"}
+                {isTimerRunning
+                  ? "Đang đếm giờ rèn luyện... Cố lên!"
+                  : "Bấm Bắt đầu khi vào hiệp tập để lấy đúng số phút"}
               </p>
             </div>
 
@@ -506,12 +553,11 @@ export const FitnessTab: React.FC = () => {
 
           {/* Pet Encouragement Box */}
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex items-center gap-3.5">
-            <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">
-              🦎
-            </div>
+            <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">🦎</div>
             <div className="text-xs leading-relaxed text-foreground">
               <span className="font-bold text-primary block text-sm">Lời nhắc từ Bé Cưng</span>
-              "Tập luyện chuẩn thời gian giúp cơ thể bền bỉ mà không bị quá tải. Tập xong nhớ uống một cốc nước nhé!"
+              "Tập luyện chuẩn thời gian giúp cơ thể bền bỉ mà không bị quá tải. Tập xong nhớ uống
+              một cốc nước nhé!"
             </div>
           </div>
         </div>
@@ -524,15 +570,15 @@ export const FitnessTab: React.FC = () => {
             <Activity className="w-5 h-5 text-primary" />
             Nhật ký các buổi tập gần đây
           </h3>
-          <span className="text-xs text-muted-foreground">
-            {workouts.length} buổi đã ghi nhận
-          </span>
+          <span className="text-xs text-muted-foreground">{workouts.length} buổi đã ghi nhận</span>
         </div>
 
         {workouts.length === 0 ? (
           <div className="text-center py-10 border border-dashed border-border rounded-xl">
             <Dumbbell className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
-            <p className="text-sm text-muted-foreground font-medium">Chưa có buổi tập nào được ghi nhận.</p>
+            <p className="text-sm text-muted-foreground font-medium">
+              Chưa có buổi tập nào được ghi nhận.
+            </p>
             <p className="text-xs text-muted-foreground/80 mt-1">
               Hãy chọn một bài tập gợi ý ở trên hoặc nhập bài tập của riêng bạn nhé!
             </p>
@@ -549,9 +595,12 @@ export const FitnessTab: React.FC = () => {
                       <ListOrdered className="w-4 h-4 text-primary" />
                       <span className="font-bold text-sm text-foreground">{g.name}</span>
                       <span className="text-xs text-muted-foreground">
-                        {g.date} • {g.entries.length} bài • <b className="text-foreground">{g.minutes} phút</b>
+                        {g.date} • {g.entries.length} bài •{" "}
+                        <b className="text-foreground">{g.minutes} phút</b>
                       </span>
-                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">+{g.xp} XP</span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                        +{g.xp} XP
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -562,7 +611,9 @@ export const FitnessTab: React.FC = () => {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="ml-4 border-l-2 border-primary/20 pl-2">{g.entries.map((w) => renderRow(w))}</div>
+                  <div className="ml-4 border-l-2 border-primary/20 pl-2">
+                    {g.entries.map((w) => renderRow(w))}
+                  </div>
                 </div>
               ),
             )}

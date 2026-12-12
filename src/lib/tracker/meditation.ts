@@ -23,38 +23,60 @@ export const MEDITATION_PRESETS = [
 
 export function normalizeMeditations(raw: unknown): MeditationEntry[] {
   if (!Array.isArray(raw)) return [];
-  return raw.flatMap((x): MeditationEntry[] => {
-    if (!x || typeof x !== "object") return [];
-    const r = x as Record<string, unknown>;
-    if (typeof r.minutes !== "number" && !r.id && !r.reflection) return [];
-    const minutes = Math.max(1, Math.min(180, typeof r.minutes === "number" ? Math.round(r.minutes) : 5));
-    const technique: MeditationTechnique = ["silent", "breathing_478", "box_breathing", "ambient"].includes(String(r.technique))
-      ? (r.technique as MeditationTechnique)
-      : "silent";
-    const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : dateStr();
-    const completedAt = typeof r.completedAt === "string" ? r.completedAt : new Date().toISOString();
-    const reflection = typeof r.reflection === "string" && r.reflection.trim() ? r.reflection.trim().slice(0, 500) : undefined;
-    const mood = typeof r.mood === "number" && r.mood >= 1 && r.mood <= 4 ? r.mood : undefined;
-    const xpEarned = typeof r.xpEarned === "number" ? r.xpEarned : Math.max(10, Math.min(100, Math.round(minutes * 2)));
+  return raw
+    .flatMap((x): MeditationEntry[] => {
+      if (!x || typeof x !== "object") return [];
+      const r = x as Record<string, unknown>;
+      if (typeof r.minutes !== "number" && !r.id && !r.reflection) return [];
+      const minutes = Math.max(
+        1,
+        Math.min(180, typeof r.minutes === "number" ? Math.round(r.minutes) : 5),
+      );
+      const technique: MeditationTechnique = [
+        "silent",
+        "breathing_478",
+        "box_breathing",
+        "ambient",
+      ].includes(String(r.technique))
+        ? (r.technique as MeditationTechnique)
+        : "silent";
+      const date =
+        typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : dateStr();
+      const completedAt =
+        typeof r.completedAt === "string" ? r.completedAt : new Date().toISOString();
+      const reflection =
+        typeof r.reflection === "string" && r.reflection.trim()
+          ? r.reflection.trim().slice(0, 500)
+          : undefined;
+      const mood = typeof r.mood === "number" && r.mood >= 1 && r.mood <= 4 ? r.mood : undefined;
+      const xpEarned =
+        typeof r.xpEarned === "number"
+          ? r.xpEarned
+          : Math.max(10, Math.min(100, Math.round(minutes * 2)));
 
-    return [{
-      id: typeof r.id === "string" && r.id ? r.id : uid("med"),
-      minutes,
-      date,
-      completedAt,
-      reflection,
-      mood,
-      technique,
-      xpEarned,
-    }];
-  }).slice(-500); // keep up to 500 entries
+      return [
+        {
+          id: typeof r.id === "string" && r.id ? r.id : uid("med"),
+          minutes,
+          date,
+          completedAt,
+          reflection,
+          mood,
+          technique,
+          xpEarned,
+        },
+      ];
+    })
+    .slice(-500); // keep up to 500 entries
 }
 
 export function calculateMeditationStats(meditations: MeditationEntry[]) {
   const totalMinutes = meditations.reduce((acc, m) => acc + m.minutes, 0);
   const totalSessions = meditations.length;
 
-  const dates = Array.from(new Set(meditations.map((m) => m.date))).sort().reverse();
+  const dates = Array.from(new Set(meditations.map((m) => m.date)))
+    .sort()
+    .reverse();
   const today = dateStr();
   const todayMeditations = meditations.filter((m) => m.date === today);
   const todayMinutes = todayMeditations.reduce((acc, m) => acc + m.minutes, 0);

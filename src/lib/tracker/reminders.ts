@@ -27,7 +27,11 @@ export function dueReminders(
     const [h, m] = hhmm.split(":").map(Number) as [number, number];
     const reminderMinutes = h * 60 + (m ?? 0);
     if (reminderMinutes > nowMinutes) continue;
-    if (maxLookbackMinutes && maxLookbackMinutes > 0 && nowMinutes - reminderMinutes > maxLookbackMinutes) {
+    if (
+      maxLookbackMinutes &&
+      maxLookbackMinutes > 0 &&
+      nowMinutes - reminderMinutes > maxLookbackMinutes
+    ) {
       continue;
     }
     const key = `${t.id}@${today}`;

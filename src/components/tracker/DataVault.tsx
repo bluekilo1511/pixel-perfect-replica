@@ -92,7 +92,9 @@ export function DataVault() {
         },
       };
     });
-    toast(`Đã ${pet.accessories[ACCESSORY_SLOT[acId]] === acId ? "tháo" : "trang bị"} ${ACCESSORIES[acId].name}`);
+    toast(
+      `Đã ${pet.accessories[ACCESSORY_SLOT[acId]] === acId ? "tháo" : "trang bị"} ${ACCESSORIES[acId].name}`,
+    );
   };
 
   return (
@@ -175,32 +177,48 @@ export function DataVault() {
                 <div className="flex items-center gap-2 text-cyan-800 dark:text-cyan-300 text-xs font-bold">
                   <Clock className="h-4 w-4" /> Tổng Giờ Tập Trung
                 </div>
-                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">{totalHours}h</p>
-                <span className="text-[11px] text-muted-foreground dark:text-white/50">{totalMinutes} phút tích lũy</span>
+                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">
+                  {totalHours}h
+                </p>
+                <span className="text-[11px] text-muted-foreground dark:text-white/50">
+                  {totalMinutes} phút tích lũy
+                </span>
               </div>
 
               <div className="rounded-2xl border border-cyan-900/10 dark:border-white/10 bg-white/80 dark:bg-white/5 p-4 backdrop-blur-sm shadow-sm">
                 <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
                   <CheckCircle2 className="h-4 w-4" /> Nhiệm Vụ Hoàn Thành
                 </div>
-                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">{totalTasks}</p>
-                <span className="text-[11px] text-muted-foreground dark:text-white/50">Mục tiêu đã chinh phục</span>
+                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">
+                  {totalTasks}
+                </p>
+                <span className="text-[11px] text-muted-foreground dark:text-white/50">
+                  Mục tiêu đã chinh phục
+                </span>
               </div>
 
               <div className="rounded-2xl border border-cyan-900/10 dark:border-white/10 bg-white/80 dark:bg-white/5 p-4 backdrop-blur-sm shadow-sm">
                 <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 text-xs font-bold">
                   <Flame className="h-4 w-4" /> Chuỗi Streak Hiện Tại
                 </div>
-                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">{streak.count} ngày</p>
-                <span className="text-[11px] text-muted-foreground dark:text-white/50">Kỷ lục cao nhất: {streak.best} ngày</span>
+                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">
+                  {streak.count} ngày
+                </p>
+                <span className="text-[11px] text-muted-foreground dark:text-white/50">
+                  Kỷ lục cao nhất: {streak.best} ngày
+                </span>
               </div>
 
               <div className="rounded-2xl border border-cyan-900/10 dark:border-white/10 bg-white/80 dark:bg-white/5 p-4 backdrop-blur-sm shadow-sm">
                 <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 text-xs font-bold">
                   <Award className="h-4 w-4" /> Cấp Độ & Tiến Độ
                 </div>
-                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">Level {game.level}</p>
-                <span className="text-[11px] text-muted-foreground dark:text-white/50">{game.xp} XP tích lũy</span>
+                <p className="mt-2 text-3xl font-extrabold text-foreground dark:text-white">
+                  Level {game.level}
+                </p>
+                <span className="text-[11px] text-muted-foreground dark:text-white/50">
+                  {game.xp} XP tích lũy
+                </span>
               </div>
             </div>
 
@@ -217,7 +235,9 @@ export function DataVault() {
                   <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground dark:text-white/70">
                     <span>🍖 No: {pet.hunger}/100</span>
                     <span>💖 Hạnh phúc: {pet.happiness}/100</span>
-                    <span>⭐ Cấp thú: Lv.{pet.petLevel} ({pet.petXp} XP)</span>
+                    <span>
+                      ⭐ Cấp thú: Lv.{pet.petLevel} ({pet.petXp} XP)
+                    </span>
                   </div>
                 </div>
               </div>
@@ -238,7 +258,8 @@ export function DataVault() {
         {activeTab === "wardrobe" && (
           <div className="mt-6 space-y-4">
             <p className="text-xs text-muted-foreground dark:text-white/60">
-              Trang bị hoặc tháo gỡ các phụ kiện thần thoại đã rèn trong Lò Luyện Kim hoặc mở từ Két Sắt.
+              Trang bị hoặc tháo gỡ các phụ kiện thần thoại đã rèn trong Lò Luyện Kim hoặc mở từ Két
+              Sắt.
             </p>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -263,14 +284,18 @@ export function DataVault() {
                       <span className="text-3xl">{def.emoji}</span>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-foreground dark:text-white">{def.name}</span>
+                          <span className="font-semibold text-sm text-foreground dark:text-white">
+                            {def.name}
+                          </span>
                           {equipped && (
                             <span className="rounded bg-cyan-600 text-white dark:bg-cyan-500/30 dark:text-cyan-200 px-1.5 py-0.2 text-[10px] font-bold">
                               Đang đeo
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-muted-foreground dark:text-white/50">Vị trí: {slot}</span>
+                        <span className="text-[11px] text-muted-foreground dark:text-white/50">
+                          Vị trí: {slot}
+                        </span>
                       </div>
                     </div>
 
@@ -304,10 +329,14 @@ export function DataVault() {
                   <Download className="h-4 w-4" /> Xuất Bản Sao Lưu (Export)
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground dark:text-white/60 leading-relaxed">
-                  Tải toàn bộ trạng thái nhiệm vụ, cấp thú cưng, streak và nguyên liệu thành file JSON an toàn trên máy của bạn.
+                  Tải toàn bộ trạng thái nhiệm vụ, cấp thú cưng, streak và nguyên liệu thành file
+                  JSON an toàn trên máy của bạn.
                 </p>
               </div>
-              <Button onClick={handleExport} className="mt-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-sm">
+              <Button
+                onClick={handleExport}
+                className="mt-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-sm"
+              >
                 <FileJson className="mr-1.5 h-3.5 w-3.5" />
                 Tải xuống bản sao lưu (.json)
               </Button>
@@ -319,7 +348,8 @@ export function DataVault() {
                   <Upload className="h-4 w-4" /> Khôi Phục Dữ Liệu (Import)
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground dark:text-white/60 leading-relaxed">
-                  Chọn file sao lưu JSON trước đây để nạp lại vào két sắt mà không lo mất mát dữ liệu.
+                  Chọn file sao lưu JSON trước đây để nạp lại vào két sắt mà không lo mất mát dữ
+                  liệu.
                 </p>
               </div>
               <label className="mt-4 flex h-9 cursor-pointer items-center justify-center rounded-xl border border-emerald-400/80 dark:border-emerald-500/40 bg-emerald-100 dark:bg-emerald-500/20 text-xs font-bold text-emerald-900 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 transition-colors shadow-sm">

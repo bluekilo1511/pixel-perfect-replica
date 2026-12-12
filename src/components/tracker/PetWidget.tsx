@@ -173,7 +173,11 @@ export function PetWidget() {
     toast.success(`Đã lưu phiên học ${m} phút 🍅`);
   };
   const [manifestoOpen, setManifestoOpen] = useState(false);
-  const { isHolding, holdProgress, handlers: petHoldHandlers } = usePetHoldTrigger({
+  const {
+    isHolding,
+    holdProgress,
+    handlers: petHoldHandlers,
+  } = usePetHoldTrigger({
     onHoldComplete: () => {
       setManifestoOpen(true);
     },
@@ -246,12 +250,7 @@ export function PetWidget() {
     const planned = sessionMinRef.current ?? (warmup ? 5 : pomodoroMinutes);
     const actualMin = Math.max(1, Math.min(600, Math.round(Number(earlyMinutesInput) || 1)));
     const boss = bossRef.current && !warmup;
-    const res = finishPomodoro(
-      boss,
-      actualMin,
-      warmup ? "warmup" : "pomodoro",
-      strikesRef.current,
-    );
+    const res = finishPomodoro(boss, actualMin, warmup ? "warmup" : "pomodoro", strikesRef.current);
     celebrate();
     fireFlashbang("done");
     if (boss && res.bossDue) {
@@ -609,20 +608,20 @@ export function PetWidget() {
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                  if (bossActive) {
-                    bossCancel();
-                    setHit(true);
-                    setTimeout(() => setHit(false), 600);
-                    toast.error("👹 Boss phản đòn! Thú cưng mất 8 hạnh phúc");
-                    say("Huhu, bị Boss đánh rồi 😢");
-                  }
-                  setEndAt(null);
-                  setLeft(pomodoroMinutes * 60);
-                  setWarmup(false);
-                }}
-              >
-                ⏹ Hủy
-              </Button>
+                    if (bossActive) {
+                      bossCancel();
+                      setHit(true);
+                      setTimeout(() => setHit(false), 600);
+                      toast.error("👹 Boss phản đòn! Thú cưng mất 8 hạnh phúc");
+                      say("Huhu, bị Boss đánh rồi 😢");
+                    }
+                    setEndAt(null);
+                    setLeft(pomodoroMinutes * 60);
+                    setWarmup(false);
+                  }}
+                >
+                  ⏹ Hủy
+                </Button>
               </>
             ) : breakEndAt ? (
               <Button
@@ -901,7 +900,8 @@ export function PetWidget() {
               Hoàn thành sớm cùng thú cưng 🍅
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-muted-foreground text-left">
-              Ghi nhận phiên tập trung theo thời gian thực tế bạn đã học để nhận thưởng và cộng kinh nghiệm.
+              Ghi nhận phiên tập trung theo thời gian thực tế bạn đã học để nhận thưởng và cộng kinh
+              nghiệm.
             </DialogDescription>
           </DialogHeader>
 
@@ -916,7 +916,10 @@ export function PetWidget() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="pet-actual-minutes" className="block text-xs font-semibold text-foreground">
+              <label
+                htmlFor="pet-actual-minutes"
+                className="block text-xs font-semibold text-foreground"
+              >
                 Số phút thực tế bạn đã học:
               </label>
               <div className="flex items-center gap-2">

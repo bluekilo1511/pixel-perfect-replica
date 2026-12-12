@@ -46,7 +46,9 @@ describe("prep tasks carry the subject", () => {
 
     const broken = {
       ...data,
-      tasks: data.tasks.map((t, i) => (i === 0 ? { ...t, subject: "KHTN" } : { ...t, subject: undefined })),
+      tasks: data.tasks.map((t, i) =>
+        i === 0 ? { ...t, subject: "KHTN" } : { ...t, subject: undefined },
+      ),
     };
     const healed = migrate(JSON.parse(JSON.stringify(broken)));
     expect(healed.tasks.map((t) => t.subject)).toEqual(["Vật lí", "Lịch sử", "Ngữ văn"]);

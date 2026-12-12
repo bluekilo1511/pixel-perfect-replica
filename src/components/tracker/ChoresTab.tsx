@@ -48,7 +48,8 @@ export const ChoresTab: React.FC = () => {
   const [targetDate, setTargetDate] = useState(today);
   const [viewDate, setViewDate] = useState(today);
 
-  const choresOf = (d: string) => sortDayTasks(data.tasks.filter((t) => t.date === d && isChoreTask(t)));
+  const choresOf = (d: string) =>
+    sortDayTasks(data.tasks.filter((t) => t.date === d && isChoreTask(t)));
   const todayChores = choresOf(today);
   const tomorrowChores = choresOf(tomorrow);
   const shown = choresOf(viewDate);
@@ -174,7 +175,11 @@ export const ChoresTab: React.FC = () => {
             </div>
 
             <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={pinned}
+                onChange={(e) => setPinned(e.target.checked)}
+              />
               <Pin className="h-3.5 w-3.5 text-amber-500" /> Ghim lặp lại mỗi ngày
             </label>
             <p className="text-[11px] text-muted-foreground">
@@ -202,7 +207,8 @@ export const ChoresTab: React.FC = () => {
                   }}
                   className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
                 >
-                  {p.title}{p.minutes > 0 ? ` (${p.minutes}p)` : ""}
+                  {p.title}
+                  {p.minutes > 0 ? ` (${p.minutes}p)` : ""}
                 </button>
               ))}
             </div>
@@ -212,7 +218,10 @@ export const ChoresTab: React.FC = () => {
         <section className="glass space-y-3 p-5 xl:col-span-7">
           <div className="flex items-center gap-1 self-start rounded-xl border border-border/80 bg-muted/30 p-1 w-fit">
             {[
-              { d: today, l: `Hôm nay (${todayChores.filter((t) => t.completed).length}/${todayChores.length})` },
+              {
+                d: today,
+                l: `Hôm nay (${todayChores.filter((t) => t.completed).length}/${todayChores.length})`,
+              },
               { d: tomorrow, l: `Ngày mai (${tomorrowChores.length})` },
             ].map((o) => (
               <button
@@ -220,7 +229,9 @@ export const ChoresTab: React.FC = () => {
                 type="button"
                 onClick={() => setViewDate(o.d)}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  viewDate === o.d ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  viewDate === o.d
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {o.l}
@@ -241,12 +252,16 @@ export const ChoresTab: React.FC = () => {
           {!shown.length && (
             <div className="rounded-2xl border border-dashed border-border py-10 text-center">
               <Coffee className="mx-auto mb-2 h-9 w-9 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">{dayLabel(viewDate)} chưa có việc vặt nào.</p>
+              <p className="text-sm text-muted-foreground">
+                {dayLabel(viewDate)} chưa có việc vặt nào.
+              </p>
             </div>
           )}
           {done.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">✓ Đã xong ({done.length})</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                ✓ Đã xong ({done.length})
+              </p>
               <ul className="space-y-2">
                 {done.map((t) => (
                   <TaskRow key={t.id} task={t} />

@@ -39,7 +39,8 @@ describe("secretManifesto", () => {
   it("normalizes decomposed NFD Vietnamese characters to composed NFC", () => {
     const initial = defaultSecretManifesto();
     // 'tất cả những điều này' decomposed into NFD
-    const decomposedContent = "ta\u0302\u0301t ca\u0309 nhu\u031B\u0303ng đie\u0302\u0300u na\u0300y";
+    const decomposedContent =
+      "ta\u0302\u0301t ca\u0309 nhu\u031B\u0303ng đie\u0302\u0300u na\u0300y";
     const updated: SecretManifesto = {
       ...initial,
       content: decomposedContent,

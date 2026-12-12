@@ -152,7 +152,8 @@ function ScratchCard() {
 }
 
 export function TaskRow({ task }: { task: Task }) {
-  const { data, timer, startTimer, pauseTimer, finish, update, adjustCompletedTaskMinutes } = useTracker();
+  const { data, timer, startTimer, pauseTimer, finish, update, adjustCompletedTaskMinutes } =
+    useTracker();
   const running = timer?.taskId === task.id;
   const secs = running ? timer.remaining : task.remainingSeconds || task.minutes * 60;
   const locked = task.completed || task.rewardClaimed;
@@ -363,7 +364,11 @@ export function TaskRow({ task }: { task: Task }) {
           )}
           {task.pinned ? "📌 Ghim hằng ngày · " : ""}
           {task.fromSlotId ? "🗓️ Từ thời khóa biểu · " : ""}
-          {task.minutes > 0 ? (task.plannedMinutes && task.plannedMinutes !== task.minutes ? `${task.minutes} phút (kế hoạch ${task.plannedMinutes}p)` : `${task.minutes} phút`) : "Không hẹn giờ"}
+          {task.minutes > 0
+            ? task.plannedMinutes && task.plannedMinutes !== task.minutes
+              ? `${task.minutes} phút (kế hoạch ${task.plannedMinutes}p)`
+              : `${task.minutes} phút`
+            : "Không hẹn giờ"}
         </p>
       </div>
       {task.minutes > 0 && !locked && (
@@ -1056,12 +1061,11 @@ function AddTask() {
         title="Loại có sẵn hoặc mẫu bạn đã lưu"
       >
         <optgroup label="Loại có sẵn">
-          {PICKABLE_KINDS
-            .map((k) => (
-              <option key={k} value={k}>
-                {KIND_META[k].emoji} {KIND_META[k].label}
-              </option>
-            ))}
+          {PICKABLE_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {KIND_META[k].emoji} {KIND_META[k].label}
+            </option>
+          ))}
         </optgroup>
         {data.templates.length > 0 && (
           <optgroup label="⭐ Mẫu của bạn">
@@ -1331,8 +1335,20 @@ export function TodayPanel() {
       stat: `${chores.filter((t) => t.completed).length}/${chores.length} việc`,
       next: chores.filter((t) => !t.completed).slice(0, 3),
     },
-    { tab: "fitness", icon: "💪", title: "Tập thể dục", stat: `${minOf("exercise")} phút hôm nay`, next: [] },
-    { tab: "meditation", icon: "🧘", title: "Thiền", stat: `${minOf("meditation")} phút hôm nay`, next: [] },
+    {
+      tab: "fitness",
+      icon: "💪",
+      title: "Tập thể dục",
+      stat: `${minOf("exercise")} phút hôm nay`,
+      next: [],
+    },
+    {
+      tab: "meditation",
+      icon: "🧘",
+      title: "Thiền",
+      stat: `${minOf("meditation")} phút hôm nay`,
+      next: [],
+    },
   ];
 
   return (
@@ -1376,7 +1392,8 @@ export function TodayPanel() {
       <section className="glass space-y-3 p-5">
         <h2 className="text-lg font-semibold">⚡ Ghi nhanh</h2>
         <p className="text-xs text-muted-foreground">
-          Việc mới tự vào đúng chỗ: có môn / 📚 học → Học tập, còn lại → Việc vặt. Ctrl+Q để thêm từ bất kỳ đâu.
+          Việc mới tự vào đúng chỗ: có môn / 📚 học → Học tập, còn lại → Việc vặt. Ctrl+Q để thêm từ
+          bất kỳ đâu.
         </p>
         <TemplatesCard />
         <ScratchCard />

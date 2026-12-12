@@ -74,7 +74,8 @@ function StudyTasks() {
   const subjectOptions = data.subjects.length ? data.subjects : COMMON_SUBJECTS;
   const upcoming = upcomingExams(data.exams, today);
 
-  const studyOf = (d: string) => sortDayTasks(data.tasks.filter((t) => t.date === d && isStudyTask(t)));
+  const studyOf = (d: string) =>
+    sortDayTasks(data.tasks.filter((t) => t.date === d && isStudyTask(t)));
   const todayTasks = studyOf(today);
   const tomorrowTasks = studyOf(tomorrow);
   const shown = studyOf(viewDate);
@@ -97,7 +98,8 @@ function StudyTasks() {
     update((d) => {
       let next = d;
       // Môn lẻ của KHTN / LS&ĐL không tạo môn mới trong sổ điểm (điểm nằm ở bảng tổ hợp).
-      if (subj && !next.subjects.includes(subj) && !isCap2Subdiscipline(subj)) next = addSubject(next, subj) ?? next;
+      if (subj && !next.subjects.includes(subj) && !isCap2Subdiscipline(subj))
+        next = addSubject(next, subj) ?? next;
       const task = makeTask(name, "pomodoro", Math.max(5, minutes), targetDate, {
         ...(subj ? { subject: subj } : {}),
         ...(pinned ? { pinned: true } : {}),
@@ -152,7 +154,12 @@ function StudyTasks() {
             <Button size="sm" variant="outline" onClick={pauseTimer} className="gap-1.5">
               <Pause className="h-4 w-4" /> Tạm dừng
             </Button>
-            <Button size="sm" variant="outline" onClick={requestTimerFullscreen} title="Toàn màn hình">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={requestTimerFullscreen}
+              title="Toàn màn hình"
+            >
               <Maximize2 className="h-4 w-4 text-primary" />
             </Button>
           </div>
@@ -200,7 +207,9 @@ function StudyTasks() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Tên bài / nội dung *</label>
+              <label className="text-xs font-semibold text-muted-foreground">
+                Tên bài / nội dung *
+              </label>
               <Input
                 data-task-input="true"
                 placeholder="VD: Ôn chương 3 Hóa, làm bài Toán trang 45…"
@@ -271,7 +280,9 @@ function StudyTasks() {
                   type="button"
                   onClick={() => setMinutes(v)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                    minutes === v ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                    minutes === v
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {v}p
@@ -280,7 +291,11 @@ function StudyTasks() {
             </div>
 
             <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={pinned}
+                onChange={(e) => setPinned(e.target.checked)}
+              />
               <Pin className="h-3.5 w-3.5 text-amber-500" />
               Ghim lặp lại mỗi ngày
             </label>
@@ -295,9 +310,11 @@ function StudyTasks() {
           <div className="flex items-start gap-3 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs leading-relaxed">
             <Sparkles className="h-5 w-5 shrink-0 text-blue-500" />
             <div>
-              <span className="block font-bold text-blue-600 dark:text-blue-400">Môn lẻ & tổ hợp</span>
-              Học Lí/Hóa/Sinh/Sử/Địa thì chọn đúng môn lẻ. Giờ học tính riêng từng môn và tự cộng vào
-              KHTN / LS&ĐL ở Sổ điểm & Thống kê.
+              <span className="block font-bold text-blue-600 dark:text-blue-400">
+                Môn lẻ & tổ hợp
+              </span>
+              Học Lí/Hóa/Sinh/Sử/Địa thì chọn đúng môn lẻ. Giờ học tính riêng từng môn và tự cộng
+              vào KHTN / LS&ĐL ở Sổ điểm & Thống kê.
             </div>
           </div>
         </div>
@@ -307,7 +324,10 @@ function StudyTasks() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-muted/30 p-1">
               {[
-                { d: today, l: `Hôm nay (${todayTasks.filter((t) => t.completed).length}/${todayTasks.length})` },
+                {
+                  d: today,
+                  l: `Hôm nay (${todayTasks.filter((t) => t.completed).length}/${todayTasks.length})`,
+                },
                 { d: tomorrow, l: `Ngày mai (${tomorrowTasks.length})` },
               ].map((o) => (
                 <button
@@ -315,7 +335,9 @@ function StudyTasks() {
                   type="button"
                   onClick={() => setViewDate(o.d)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                    viewDate === o.d ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    viewDate === o.d
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {o.l}
@@ -346,7 +368,9 @@ function StudyTasks() {
           </ul>
           {done.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">✓ Đã xong ({done.length})</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                ✓ Đã xong ({done.length})
+              </p>
               <ul className="space-y-2">
                 {done.map((t) => (
                   <TaskRow key={t.id} task={t} />

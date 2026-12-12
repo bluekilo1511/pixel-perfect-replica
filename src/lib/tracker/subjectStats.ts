@@ -1,10 +1,7 @@
 // Pure per-subject focus statistics (no browser APIs, so it is testable).
 import type { AppData } from "./model";
 import { UNTAGGED_LABEL } from "./model";
-import {
-  getCap2ParentConfig,
-  matchCap2Config,
-} from "./combos";
+import { getCap2ParentConfig, matchCap2Config } from "./combos";
 
 export interface SubjectStat {
   label: string;
@@ -88,7 +85,10 @@ export function enrichedSubjectChartRows(
 
   // 3. Custom combos from data.subjectCombos
   const customCombos = data.subjectCombos ?? {};
-  const customComboTotals = new Map<string, { total: number; breakdown: { label: string; minutes: number }[] }>();
+  const customComboTotals = new Map<
+    string,
+    { total: number; breakdown: { label: string; minutes: number }[] }
+  >();
   for (const [cName, members] of Object.entries(customCombos)) {
     let cTot = rawMap.get(cName) ?? 0;
     const cBreakdown: { label: string; minutes: number }[] = [];
@@ -127,7 +127,10 @@ export function enrichedSubjectChartRows(
     }
   }
 
-  const formatBreakdown = (items: { label: string; minutes: number }[], total: number): SubBreakdownItem[] => {
+  const formatBreakdown = (
+    items: { label: string; minutes: number }[],
+    total: number,
+  ): SubBreakdownItem[] => {
     return items
       .sort((a, b) => b.minutes - a.minutes)
       .map((item) => ({
@@ -185,8 +188,12 @@ export function enrichedSubjectChartRows(
     }
     // Add other standalone subjects not belonging to any combo
     for (const r of rawList) {
-      const isKhtnPart = matchCap2Config(r.label)?.key === "KHTN" || getCap2ParentConfig(r.label)?.config.key === "KHTN";
-      const isLsdlPart = matchCap2Config(r.label)?.key === "LSDL" || getCap2ParentConfig(r.label)?.config.key === "LSDL";
+      const isKhtnPart =
+        matchCap2Config(r.label)?.key === "KHTN" ||
+        getCap2ParentConfig(r.label)?.config.key === "KHTN";
+      const isLsdlPart =
+        matchCap2Config(r.label)?.key === "LSDL" ||
+        getCap2ParentConfig(r.label)?.config.key === "LSDL";
       const isCustomPart = Object.entries(customCombos).some(
         ([cName, ms]) => cName === r.label || ms.includes(r.label),
       );
@@ -237,7 +244,7 @@ export function enrichedSubjectChartRows(
       if (
         (matchCap2Config(r.label)?.key === "KHTN" && khtnTotal > 0) ||
         (matchCap2Config(r.label)?.key === "LSDL" && lsdlTotal > 0) ||
-        (customComboTotals.has(r.label))
+        customComboTotals.has(r.label)
       ) {
         continue;
       }

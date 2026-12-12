@@ -101,4 +101,3 @@ export function cleanupData(data: AppData, today = dateStr()): CleanupResult {
     removedStatsDays,
   };
 }
-

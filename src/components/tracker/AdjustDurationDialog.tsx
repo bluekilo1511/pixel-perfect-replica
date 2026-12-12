@@ -54,7 +54,8 @@ export function AdjustDurationDialog({ open, onOpenChange, task, onConfirm }: Pr
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs sm:text-sm text-muted-foreground text-left">
-            Thay đổi số phút thực tế đã tập trung cho nhiệm vụ này. Thống kê ngày và biểu đồ môn học sẽ được tự động đồng bộ lại.
+            Thay đổi số phút thực tế đã tập trung cho nhiệm vụ này. Thống kê ngày và biểu đồ môn học
+            sẽ được tự động đồng bộ lại.
           </DialogDescription>
         </DialogHeader>
 
@@ -67,12 +68,16 @@ export function AdjustDurationDialog({ open, onOpenChange, task, onConfirm }: Pr
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Thời gian đang ghi nhận hiện tại: <strong className="text-primary font-mono">{task.minutes} phút</strong>
+              Thời gian đang ghi nhận hiện tại:{" "}
+              <strong className="text-primary font-mono">{task.minutes} phút</strong>
             </p>
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="edit-task-minutes" className="block text-xs font-semibold text-foreground">
+            <label
+              htmlFor="edit-task-minutes"
+              className="block text-xs font-semibold text-foreground"
+            >
               Số phút thực tế mới:
             </label>
             <div className="flex items-center gap-2">
@@ -130,12 +135,7 @@ export function AdjustDurationDialog({ open, onOpenChange, task, onConfirm }: Pr
           >
             Hủy
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleConfirm}
-            className="font-medium text-xs"
-          >
+          <Button type="button" size="sm" onClick={handleConfirm} className="font-medium text-xs">
             Lưu {minutes} phút
           </Button>
         </DialogFooter>

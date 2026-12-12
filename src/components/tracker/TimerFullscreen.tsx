@@ -50,7 +50,11 @@ export function TimerFullscreen() {
   const [open, setOpen] = useState(false);
   const [padOpen, setPadOpen] = useState(false);
   const [manifestoOpen, setManifestoOpen] = useState(false);
-  const { isHolding, holdProgress, handlers: petHoldHandlers } = usePetHoldTrigger({
+  const {
+    isHolding,
+    holdProgress,
+    handlers: petHoldHandlers,
+  } = usePetHoldTrigger({
     onHoldComplete: () => {
       setManifestoOpen(true);
     },

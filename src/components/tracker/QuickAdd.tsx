@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
-import { dateStr, KIND_META, PICKABLE_KINDS, makeTask, PRIORITY_META, PRIORITY_QUADRANT, type TaskKind } from "@/lib/tracker/model";
+import {
+  dateStr,
+  KIND_META,
+  PICKABLE_KINDS,
+  makeTask,
+  PRIORITY_META,
+  PRIORITY_QUADRANT,
+  type TaskKind,
+} from "@/lib/tracker/model";
 import { parseQuickAdd } from "@/lib/tracker/quickAdd";
 import { matchSubject } from "@/lib/tracker/tkb";
 import { shiftDate } from "@/lib/tracker/gamify";
@@ -64,7 +72,9 @@ export function QuickAdd() {
             ...(parsed.priority
               ? { priority: parsed.priority, eisenhower: PRIORITY_QUADRANT[parsed.priority] }
               : {}),
-            ...(parsed.timeRange ? { timeRange: parsed.timeRange, remindAt: parsed.timeRange } : {}),
+            ...(parsed.timeRange
+              ? { timeRange: parsed.timeRange, remindAt: parsed.timeRange }
+              : {}),
           }),
         ],
       };

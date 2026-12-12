@@ -275,9 +275,7 @@ export function GradeBookCard() {
               {subDiscipline.badge}
             </span>
           )}
-          {e.title && !subDiscipline && (
-            <span className="truncate max-w-[50px]">· {e.title}</span>
-          )}
+          {e.title && !subDiscipline && <span className="truncate max-w-[50px]">· {e.title}</span>}
         </p>
         <p className="font-display text-xl tabular-nums">{e.score}</p>
         <p className="text-[10px] text-muted-foreground">/{e.max}</p>
@@ -347,9 +345,8 @@ export function GradeBookCard() {
         </div>
       </div>
       <p className="mb-3 text-sm text-muted-foreground">
-        Cột điểm như sổ của giáo viên: Thường xuyên (TX) · Giữa kỳ (GK) · Cuối kỳ (CK).
-        Điểm môn = trung bình các cột, làm tròn 0.1. Điểm dư ghi bên phải, chỉ nhét vào cột khi
-        chắc.
+        Cột điểm như sổ của giáo viên: Thường xuyên (TX) · Giữa kỳ (GK) · Cuối kỳ (CK). Điểm môn =
+        trung bình các cột, làm tròn 0.1. Điểm dư ghi bên phải, chỉ nhét vào cột khi chắc.
       </p>
 
       <div className="mb-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2">
@@ -360,7 +357,8 @@ export function GradeBookCard() {
               Quy chuẩn Sổ điểm Cấp 2: Chỉ sử dụng bảng môn tổ hợp (KHTN & LS&ĐL)
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Các phân môn lẻ (Lí, Hóa, Sinh, Sử, Địa) dùng để bạn đặt nhiệm vụ & đếm giờ học ở tab Hôm nay. Trong Sổ điểm, tất cả tự động gom về 1 bảng duy nhất.
+              Các phân môn lẻ (Lí, Hóa, Sinh, Sử, Địa) dùng để bạn đặt nhiệm vụ & đếm giờ học ở tab
+              Hôm nay. Trong Sổ điểm, tất cả tự động gom về 1 bảng duy nhất.
             </p>
           </div>
         </div>
@@ -479,11 +477,11 @@ export function GradeBookCard() {
             <div className="flex items-center gap-2">
               <span className="text-base">🧬</span>
               <div>
-                <p className="text-sm font-semibold">
-                  Môn tích hợp Cấp 2: {active}
-                </p>
+                <p className="text-sm font-semibold">Môn tích hợp Cấp 2: {active}</p>
                 <p className="text-[11px] text-muted-foreground">
-                  Thông tư 22: Môn có 4 cột ĐĐG Thường xuyên (gộp {cap2Config.subDisciplines.map((s) => s.name).join(", ")}), 1 Giữa kỳ và 1 Cuối kỳ.
+                  Thông tư 22: Môn có 4 cột ĐĐG Thường xuyên (gộp{" "}
+                  {cap2Config.subDisciplines.map((s) => s.name).join(", ")}), 1 Giữa kỳ và 1 Cuối
+                  kỳ.
                 </p>
               </div>
             </div>
@@ -492,9 +490,13 @@ export function GradeBookCard() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px] text-muted-foreground font-medium">Phân môn đã có điểm:</span>
+            <span className="text-[11px] text-muted-foreground font-medium">
+              Phân môn đã có điểm:
+            </span>
             {cap2Config.subDisciplines.map((sub) => {
-              const count = tx.filter((e) => detectSubDiscipline(cap2Config, e.title)?.short === sub.short).length;
+              const count = tx.filter(
+                (e) => detectSubDiscipline(cap2Config, e.title)?.short === sub.short,
+              ).length;
               return (
                 <span
                   key={sub.short}
@@ -510,47 +512,49 @@ export function GradeBookCard() {
             })}
           </div>
         </div>
-      ) : (() => {
-        const members = active ? comboMembers(data, active) : undefined;
-        if (!members) return null;
-        const avg = comboGrade(data.gradeBook, members, semester);
-        const hasDirectMarks = tx.length + gk.length + ck.length > 0;
-        return (
-          <div className="mb-3 rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold">
-                🧩 {active} đang được gán phân môn: {members.join(", ")}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs font-medium"
-                onClick={() => {
-                  update((d) => clearSubjectCombo(d, active));
-                  toast.success(`Đã gỡ tổ hợp. ${active} nay được tính là 1 môn độc lập!`);
-                }}
-              >
-                Gỡ tổ hợp (Tính là 1 môn riêng)
-              </Button>
-            </div>
-            {hasDirectMarks ? (
-              <p className="text-xs text-primary font-medium">
-                ✓ Đang tính theo điểm kiểm tra riêng của môn {active}.
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <span>
-                  Điểm trung bình các phân môn:{" "}
-                  <strong className="text-foreground tabular-nums">
-                    {avg !== null ? avg : "—"}
-                  </strong>
-                </span>
-                <span>· Hoặc nhập điểm TX/GK/CK bên dưới để tính trực tiếp cho {active}.</span>
+      ) : (
+        (() => {
+          const members = active ? comboMembers(data, active) : undefined;
+          if (!members) return null;
+          const avg = comboGrade(data.gradeBook, members, semester);
+          const hasDirectMarks = tx.length + gk.length + ck.length > 0;
+          return (
+            <div className="mb-3 rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold">
+                  🧩 {active} đang được gán phân môn: {members.join(", ")}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs font-medium"
+                  onClick={() => {
+                    update((d) => clearSubjectCombo(d, active));
+                    toast.success(`Đã gỡ tổ hợp. ${active} nay được tính là 1 môn độc lập!`);
+                  }}
+                >
+                  Gỡ tổ hợp (Tính là 1 môn riêng)
+                </Button>
               </div>
-            )}
-          </div>
-        );
-      })()}
+              {hasDirectMarks ? (
+                <p className="text-xs text-primary font-medium">
+                  ✓ Đang tính theo điểm kiểm tra riêng của môn {active}.
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span>
+                    Điểm trung bình các phân môn:{" "}
+                    <strong className="text-foreground tabular-nums">
+                      {avg !== null ? avg : "—"}
+                    </strong>
+                  </span>
+                  <span>· Hoặc nhập điểm TX/GK/CK bên dưới để tính trực tiếp cho {active}.</span>
+                </div>
+              )}
+            </div>
+          );
+        })()
+      )}
 
       {!active ? (
         <div className="space-y-3 py-4 text-center">

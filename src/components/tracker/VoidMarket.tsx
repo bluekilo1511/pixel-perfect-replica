@@ -60,9 +60,7 @@ export function VoidMarket() {
     triggerVoidVfx();
 
     const matMsg =
-      res.materials.length > 0
-        ? ` cùng ${res.materials.length} nguyên liệu quý!`
-        : "!";
+      res.materials.length > 0 ? ` cùng ${res.materials.length} nguyên liệu quý!` : "!";
     toast.success(
       `🌌 Hư Không đón nhận toàn bộ ${res.count} nhiệm vụ tồn đọng! Thu về +${res.totalCoins} 😺, +${res.totalXp} XP${matMsg}`,
     );
@@ -85,17 +83,22 @@ export function VoidMarket() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-purple-500/20 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-purple-400/40 bg-purple-100/80 dark:bg-purple-950/60 shadow-[0_0_20px_rgba(168,85,247,0.25)]">
-              <Orbit className={`h-6 w-6 text-purple-700 dark:text-purple-300 ${animating ? "animate-spin" : ""}`} />
+              <Orbit
+                className={`h-6 w-6 text-purple-700 dark:text-purple-300 ${animating ? "animate-spin" : ""}`}
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-foreground dark:text-white">Chợ Hư Không (Void Market)</h2>
+                <h2 className="text-xl font-bold tracking-tight text-foreground dark:text-white">
+                  Chợ Hư Không (Void Market)
+                </h2>
                 <span className="rounded-full border border-purple-400/30 bg-purple-500/15 dark:bg-purple-500/20 px-2 py-0.5 text-[11px] font-semibold text-purple-900 dark:text-purple-200">
                   V4 Altar
                 </span>
               </div>
               <p className="text-xs text-purple-950/75 dark:text-purple-200/60">
-                Hiến tế nhiệm vụ tồn đọng đã quá hạn để thanh tẩy tâm trí và đổi lấy Cat Coins & Bụi Sao.
+                Hiến tế nhiệm vụ tồn đọng đã quá hạn để thanh tẩy tâm trí và đổi lấy Cat Coins & Bụi
+                Sao.
               </p>
             </div>
           </div>
@@ -117,9 +120,12 @@ export function VoidMarket() {
           {stale.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-purple-900/10 dark:border-white/5 bg-white/70 dark:bg-white/[0.02] py-10 text-center backdrop-blur-sm">
               <Sparkles className="h-8 w-8 text-purple-600/50 dark:text-purple-300/40 mb-2" />
-              <p className="text-sm font-semibold text-foreground dark:text-white/80">Không có nhiệm vụ tồn đọng!</p>
+              <p className="text-sm font-semibold text-foreground dark:text-white/80">
+                Không có nhiệm vụ tồn đọng!
+              </p>
               <p className="max-w-md text-xs text-muted-foreground dark:text-white/40 mt-1">
-                Danh sách của bạn đang rất gọn gàng. Khi có việc cũ chưa hoàn thành từ những ngày trước, bạn có thể hiến tế tại đây.
+                Danh sách của bạn đang rất gọn gàng. Khi có việc cũ chưa hoàn thành từ những ngày
+                trước, bạn có thể hiến tế tại đây.
               </p>
             </div>
           ) : (

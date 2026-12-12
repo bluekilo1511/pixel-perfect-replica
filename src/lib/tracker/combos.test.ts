@@ -5,7 +5,11 @@ import {
   comboMembers,
   normalizeSubjectCombos,
   removeSubjectFromCombos,
-  setSubjectCombo, matchCap2Config, detectSubDiscipline, detectCap2Merges, mergeAllCap2,
+  setSubjectCombo,
+  matchCap2Config,
+  detectSubDiscipline,
+  detectCap2Merges,
+  mergeAllCap2,
 } from "./combos";
 import { addGradeEntry, subjectGrade, type GradeEntry } from "./grades";
 import { addSubject, migrate, removeSubject } from "./model";
@@ -140,7 +144,20 @@ describe("Cấp 2 (THCS) combination subjects", () => {
   it("detects orphan subdisciplines and merges them into integrated subjects", () => {
     let d = migrate({});
     // Setup exact situation from user screenshot:
-    for (const s of ["Toán", "Địa lý", "GDCD", "Tin", "Tiếng Anh", "KHTN", "Lí", "Hóa", "Sinh", "LS&ĐL", "Ngữ Văn", "Lịch sử"]) {
+    for (const s of [
+      "Toán",
+      "Địa lý",
+      "GDCD",
+      "Tin",
+      "Tiếng Anh",
+      "KHTN",
+      "Lí",
+      "Hóa",
+      "Sinh",
+      "LS&ĐL",
+      "Ngữ Văn",
+      "Lịch sử",
+    ]) {
       d = addSubject(d, s)!;
     }
     // Add sample grades for orphans

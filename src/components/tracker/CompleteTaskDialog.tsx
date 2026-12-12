@@ -59,7 +59,9 @@ export function CompleteTaskDialog({
   };
 
   const chips = [
-    ...(timerElapsedMinutes ? [{ label: `⏱️ Đồng hồ (${timerElapsedMinutes}p)`, value: timerElapsedMinutes }] : []),
+    ...(timerElapsedMinutes
+      ? [{ label: `⏱️ Đồng hồ (${timerElapsedMinutes}p)`, value: timerElapsedMinutes }]
+      : []),
     { label: "10p", value: 10 },
     { label: "15p", value: 15 },
     { label: "20p", value: 20 },
@@ -78,10 +80,13 @@ export function CompleteTaskDialog({
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 dark:bg-emerald-400/20 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5" />
             </div>
-            <DialogTitle className="text-base sm:text-lg font-bold">Hoàn thành nhiệm vụ</DialogTitle>
+            <DialogTitle className="text-base sm:text-lg font-bold">
+              Hoàn thành nhiệm vụ
+            </DialogTitle>
           </div>
           <DialogDescription className="text-xs sm:text-sm text-muted-foreground text-left">
-            Ghi nhận thời gian tập trung thực tế để cập nhật biểu đồ môn học, kỷ lục và kinh nghiệm chuẩn xác.
+            Ghi nhận thời gian tập trung thực tế để cập nhật biểu đồ môn học, kỷ lục và kinh nghiệm
+            chuẩn xác.
           </DialogDescription>
         </DialogHeader>
 

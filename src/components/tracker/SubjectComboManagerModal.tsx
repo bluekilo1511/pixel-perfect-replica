@@ -16,12 +16,7 @@ import {
   COMBO_MEMBERS_MAX,
 } from "@/lib/tracker/combos";
 import { addSubject } from "@/lib/tracker/model";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Layers, BookOpen, Trash2, Plus, Check } from "lucide-react";
 
@@ -30,10 +25,7 @@ interface SubjectComboManagerModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function SubjectComboManagerModal({
-  open,
-  onOpenChange,
-}: SubjectComboManagerModalProps) {
+export function SubjectComboManagerModal({ open, onOpenChange }: SubjectComboManagerModalProps) {
   const { data, update } = useTracker();
   const [activeTab, setActiveTab] = useState<"cap2" | "custom">("cap2");
 
@@ -56,7 +48,9 @@ export function SubjectComboManagerModal({
     ).length;
     update(() => next);
     if (addedCount < missingCount) {
-      toast.success(`Đã thêm ${addedCount} môn; danh sách đạt giới hạn 12 môn nên chưa thêm được hết.`);
+      toast.success(
+        `Đã thêm ${addedCount} môn; danh sách đạt giới hạn 12 môn nên chưa thêm được hết.`,
+      );
     } else {
       toast.success("Đã thêm bộ môn THCS chuẩn. 📚");
     }
@@ -64,7 +58,12 @@ export function SubjectComboManagerModal({
 
   const handleMergeAll = () => {
     const names = cap2Merges.flatMap((merge) => merge.orphanSubjects);
-    if (!window.confirm(`Gộp điểm của ${names.join(", ")} vào bảng môn tổ hợp? Điểm sẽ được gom vào 4 cột TX của môn tổ hợp, còn các môn lẻ vẫn được giữ lại để bạn học và đếm giờ.`)) return;
+    if (
+      !window.confirm(
+        `Gộp điểm của ${names.join(", ")} vào bảng môn tổ hợp? Điểm sẽ được gom vào 4 cột TX của môn tổ hợp, còn các môn lẻ vẫn được giữ lại để bạn học và đếm giờ.`,
+      )
+    )
+      return;
     update((d) => mergeAllCap2(d, subjects));
     toast.success("Đã gộp toàn bộ phân môn Cấp 2 vào môn tích hợp! 🎉");
   };
@@ -114,7 +113,8 @@ export function SubjectComboManagerModal({
             <span className="text-xl">🧩</span> Quản lý Môn tổ hợp & Cấp 2 (THCS)
           </DialogTitle>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Hỗ trợ cấu hình môn tích hợp Cấp 2 (KHTN: Lý-Hóa-Sinh; LS&ĐL: Sử-Địa) theo Thông tư 22: học và đếm giờ theo môn lẻ, sổ điểm gom về 1 bảng tổ hợp, thống kê hiển thị cả hai.
+            Hỗ trợ cấu hình môn tích hợp Cấp 2 (KHTN: Lý-Hóa-Sinh; LS&ĐL: Sử-Địa) theo Thông tư 22:
+            học và đếm giờ theo môn lẻ, sổ điểm gom về 1 bảng tổ hợp, thống kê hiển thị cả hai.
           </p>
         </DialogHeader>
 
@@ -237,7 +237,9 @@ export function SubjectComboManagerModal({
                     </div>
 
                     <div className="space-y-1 text-xs">
-                      <p className="text-[11px] font-medium text-muted-foreground">Phân môn tích hợp:</p>
+                      <p className="text-[11px] font-medium text-muted-foreground">
+                        Phân môn tích hợp:
+                      </p>
                       <div className="flex flex-wrap gap-1">
                         {cfg.subDisciplines.map((sub) => (
                           <span
@@ -251,7 +253,8 @@ export function SubjectComboManagerModal({
                     </div>
 
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Thông tư 22: Môn có <strong>4 cột Thường xuyên (TX)</strong> bao quát các phân môn, 1 Giữa kỳ và 1 Cuối kỳ trong Sổ điểm.
+                      Thông tư 22: Môn có <strong>4 cột Thường xuyên (TX)</strong> bao quát các phân
+                      môn, 1 Giữa kỳ và 1 Cuối kỳ trong Sổ điểm.
                     </p>
 
                     {orphans.length > 0 && (
@@ -265,9 +268,16 @@ export function SubjectComboManagerModal({
                               config: cfg,
                               orphanSubjects: orphans,
                             };
-                            if (!window.confirm(`Gộp điểm của ${orphans.join(", ")} vào bảng tổ hợp ${existing || cfg.name}? Điểm sẽ được gom vào bảng tổ hợp, còn các môn lẻ vẫn được giữ lại để bạn học và đếm giờ.`)) return;
+                            if (
+                              !window.confirm(
+                                `Gộp điểm của ${orphans.join(", ")} vào bảng tổ hợp ${existing || cfg.name}? Điểm sẽ được gom vào bảng tổ hợp, còn các môn lẻ vẫn được giữ lại để bạn học và đếm giờ.`,
+                              )
+                            )
+                              return;
                             update((d) => mergeCap2Integrated(d, merge));
-                            toast.success(`Đã gộp [${orphans.join(", ")}] vào ${existing || cfg.name}! 🎉`);
+                            toast.success(
+                              `Đã gộp [${orphans.join(", ")}] vào ${existing || cfg.name}! 🎉`,
+                            );
                           }}
                         >
                           ⚡ Gộp [{orphans.join(", ")}] vào {existing || cfg.name}
@@ -366,7 +376,9 @@ export function SubjectComboManagerModal({
                 Các tổ hợp đang ghép ({Object.keys(data.subjectCombos ?? {}).length}):
               </h4>
               {Object.keys(data.subjectCombos ?? {}).length === 0 ? (
-                <p className="text-xs text-muted-foreground italic py-2">Chưa có tổ hợp tự do nào.</p>
+                <p className="text-xs text-muted-foreground italic py-2">
+                  Chưa có tổ hợp tự do nào.
+                </p>
               ) : (
                 <div className="space-y-2">
                   {Object.entries(data.subjectCombos ?? {}).map(([name, ms]) => (

@@ -123,9 +123,7 @@ export function SubjectChartCard() {
                       <span className="text-sm">📘</span>
                     )}
 
-                    <span className="font-semibold text-foreground truncate">
-                      {r.label}
-                    </span>
+                    <span className="font-semibold text-foreground truncate">{r.label}</span>
 
                     {isCombo && (
                       <span className="rounded-full bg-primary/15 text-primary border border-primary/30 px-2 py-0.2 text-[10px] font-bold">
@@ -180,7 +178,8 @@ export function SubjectChartCard() {
       <div className="rounded-xl border border-border/60 bg-muted/40 p-2.5 text-[11px] text-muted-foreground flex items-center gap-2">
         <span>💡</span>
         <span>
-          Môn tổ hợp (KHTN, LS&ĐL) tự động bằng tổng thời gian của các phân môn lẻ bạn đã ôn bài. Bạn có thể học riêng từng môn lẻ, app sẽ tự động tổng hợp!
+          Môn tổ hợp (KHTN, LS&ĐL) tự động bằng tổng thời gian của các phân môn lẻ bạn đã ôn bài.
+          Bạn có thể học riêng từng môn lẻ, app sẽ tự động tổng hợp!
         </span>
       </div>
     </section>

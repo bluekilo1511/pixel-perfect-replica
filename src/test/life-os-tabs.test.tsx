@@ -12,7 +12,7 @@ describe("Life OS Modules", () => {
     render(
       <TrackerProvider>
         <FitnessTab />
-      </TrackerProvider>
+      </TrackerProvider>,
     );
     expect(screen.getByText(/Khu Rèn Luyện Thể Lực & Sức Khỏe/i)).toBeDefined();
     expect(screen.getByText(/Đồng hồ bấm giờ tập luyện/i)).toBeDefined();
@@ -22,7 +22,7 @@ describe("Life OS Modules", () => {
     render(
       <TrackerProvider>
         <MeditationTab />
-      </TrackerProvider>
+      </TrackerProvider>,
     );
     expect(screen.getByText(/Không Gian Thiền & Tĩnh Tâm/i)).toBeDefined();
     expect(screen.getByText(/Chọn thời lượng thiền/i)).toBeDefined();
@@ -32,7 +32,7 @@ describe("Life OS Modules", () => {
     render(
       <TrackerProvider>
         <ChoresTab />
-      </TrackerProvider>
+      </TrackerProvider>,
     );
     expect(screen.getByText(/Thêm việc vặt/i)).toBeDefined();
     expect(screen.getByText(/Thói quen hay dùng/i)).toBeDefined();
@@ -42,7 +42,7 @@ describe("Life OS Modules", () => {
     render(
       <TrackerProvider>
         <StudyHub />
-      </TrackerProvider>
+      </TrackerProvider>,
     );
     // Navigation lives only in the sidebar now — no duplicate in-page switcher.
     expect(screen.queryByText(/Thư viện & Mindmap/i)).toBeNull();
@@ -55,7 +55,7 @@ describe("StudyHub interactive features", () => {
     render(
       <TrackerProvider>
         <StudyHub initialSubTab="tasks" />
-      </TrackerProvider>
+      </TrackerProvider>,
     );
     expect(screen.getByText(/Thêm bài cần học/i)).toBeDefined();
     expect(screen.getAllByText(/Ngày mai/i).length).toBeGreaterThan(0);

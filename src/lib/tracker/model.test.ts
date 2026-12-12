@@ -108,7 +108,7 @@ describe("tracker rules", () => {
   it("restores original planned minutes for pinned tasks carried to the next day when finished early", () => {
     // User pins a 45-minute task for today (2026-10-18)
     const t = makeTask("Luyện đề Hóa", "pomodoro", 45, "2026-10-18", { pinned: true });
-    let d = { ...defaultData(), tasks: [t] };
+    const d = { ...defaultData(), tasks: [t] };
 
     // User finishes early in 30 minutes
     const res = completeTask(d, t.id, new Date(2026, 9, 18, 10, 30), Math.random, 1, 30);

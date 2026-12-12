@@ -139,17 +139,22 @@ export function AlchemyForge() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-amber-500/20 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-100/80 dark:bg-amber-950/60 shadow-[0_0_20px_rgba(245,158,11,0.25)]">
-              <Hammer className={`h-6 w-6 text-amber-700 dark:text-amber-300 ${isBlasting ? "animate-bounce" : ""}`} />
+              <Hammer
+                className={`h-6 w-6 text-amber-700 dark:text-amber-300 ${isBlasting ? "animate-bounce" : ""}`}
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-foreground dark:text-white">Lò Luyện Kim 3x3 (Alchemy Forge)</h2>
+                <h2 className="text-xl font-bold tracking-tight text-foreground dark:text-white">
+                  Lò Luyện Kim 3x3 (Alchemy Forge)
+                </h2>
                 <span className="rounded-full border border-amber-400/30 bg-amber-500/15 dark:bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
                   Golden Blast
                 </span>
               </div>
               <p className="text-xs text-amber-950/75 dark:text-amber-200/60">
-                Sắp xếp nguyên liệu vào ma trận 3×3 để rèn giáp bảo vệ và trang bị thần thoại cho thú cưng.
+                Sắp xếp nguyên liệu vào ma trận 3×3 để rèn giáp bảo vệ và trang bị thần thoại cho
+                thú cưng.
               </p>
             </div>
           </div>
@@ -159,7 +164,9 @@ export function AlchemyForge() {
             {MATERIAL_IDS.map((m) => (
               <div key={m} className="flex items-center gap-1">
                 <span>{MATERIALS[m].emoji}</span>
-                <span className="font-bold text-foreground dark:text-white/90">{materials[m] || 0}</span>
+                <span className="font-bold text-foreground dark:text-white/90">
+                  {materials[m] || 0}
+                </span>
               </div>
             ))}
           </div>
@@ -177,7 +184,8 @@ export function AlchemyForge() {
               {RECIPES.map((r) => {
                 const active = selectedRecipeId === r.id;
                 const can = canCraft(materials, r);
-                const owned = "accessory" in r.result && pet.ownedAccessories.includes(r.result.accessory);
+                const owned =
+                  "accessory" in r.result && pet.ownedAccessories.includes(r.result.accessory);
 
                 return (
                   <button
@@ -194,7 +202,9 @@ export function AlchemyForge() {
                       <span className="text-3xl">{r.emoji}</span>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-foreground dark:text-white">{r.name}</span>
+                          <span className="font-semibold text-sm text-foreground dark:text-white">
+                            {r.name}
+                          </span>
                           {owned && (
                             <span className="rounded bg-emerald-500/15 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 px-1.5 py-0.2 text-[10px] font-bold">
                               Đã có
@@ -209,7 +219,11 @@ export function AlchemyForge() {
                             return (
                               <span
                                 key={k}
-                                className={enough ? "text-amber-900 dark:text-amber-200 font-medium" : "text-destructive font-medium"}
+                                className={
+                                  enough
+                                    ? "text-amber-900 dark:text-amber-200 font-medium"
+                                    : "text-destructive font-medium"
+                                }
                               >
                                 {MATERIALS[k as MaterialId].emoji} {have}/{count}
                               </span>

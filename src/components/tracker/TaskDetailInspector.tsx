@@ -29,7 +29,8 @@ interface Props {
 const QUADRANTS: EisenhowerQuadrant[] = ["do_first", "schedule", "delegate", "dont_do"];
 
 export function TaskDetailInspector({ taskId, onClose }: Props) {
-  const { data, update, timer, startTimer, pauseTimer, finish, adjustCompletedTaskMinutes } = useTracker();
+  const { data, update, timer, startTimer, pauseTimer, finish, adjustCompletedTaskMinutes } =
+    useTracker();
   const activeTaskId = timer?.taskId ?? null;
   const task = data.tasks.find((t) => t.id === taskId);
   const [subtaskInput, setSubtaskInput] = useState("");
@@ -167,7 +168,9 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
                   key={q}
                   type="button"
                   disabled={locked}
-                  onClick={() => update((d) => setTaskEisenhower(d, task.id, active ? undefined : q))}
+                  onClick={() =>
+                    update((d) => setTaskEisenhower(d, task.id, active ? undefined : q))
+                  }
                   title={active ? "Bấm lần nữa để bỏ chọn (app tự đoán)" : meta.label}
                   className={`flex flex-col rounded-lg border p-2 text-left text-xs transition disabled:opacity-50 ${
                     active
@@ -179,7 +182,9 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
                 >
                   <span className="flex items-center justify-between gap-1 font-bold">
                     <span>{meta.badge}</span>
-                    <span className="text-[10px] font-semibold opacity-70">{PRIORITY_META[prio].short}</span>
+                    <span className="text-[10px] font-semibold opacity-70">
+                      {PRIORITY_META[prio].short}
+                    </span>
                   </span>
                   <span className="text-[10px] opacity-80">{meta.sub}</span>
                   <span className="text-[9px] leading-tight opacity-60">{meta.label}</span>
@@ -321,11 +326,15 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-foreground">Thời gian tập trung ghi nhận</span>
               <span className="font-mono text-sm font-bold text-primary">
-                {task.minutes} phút {task.plannedMinutes && task.plannedMinutes !== task.minutes ? `(kế hoạch ${task.plannedMinutes}p)` : ""}
+                {task.minutes} phút{" "}
+                {task.plannedMinutes && task.plannedMinutes !== task.minutes
+                  ? `(kế hoạch ${task.plannedMinutes}p)`
+                  : ""}
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Bạn có thể điều chỉnh lại số phút thực tế đã học để thống kê biểu đồ & báo cáo chuẩn xác.
+              Bạn có thể điều chỉnh lại số phút thực tế đã học để thống kê biểu đồ & báo cáo chuẩn
+              xác.
             </p>
             <div className="flex items-center gap-2 pt-1">
               <Input

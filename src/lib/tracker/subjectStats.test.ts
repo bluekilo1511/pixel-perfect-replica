@@ -75,13 +75,13 @@ describe("enrichedSubjectChartRows", () => {
 
   it("calculates combo totals from member subdisciplines (KHTN = 90p, LS&ĐL = 60p)", () => {
     const rows = enrichedSubjectChartRows(cap2Data(), "all", mondayOf, "all", now);
-    const khtn = rows.find((r: any) => r.label === "KHTN");
+    const khtn = rows.find((r: { label: string }) => r.label === "KHTN");
     expect(khtn).toBeDefined();
     expect(khtn?.minutes).toBe(90); // 45 + 30 + 15
     expect(khtn?.isCombo).toBe(true);
     expect(khtn?.subBreakdown?.length).toBe(3);
 
-    const lsdl = rows.find((r: any) => r.label === "LS&ĐL");
+    const lsdl = rows.find((r: { label: string }) => r.label === "LS&ĐL");
     expect(lsdl).toBeDefined();
     expect(lsdl?.minutes).toBe(60); // 25 + 35
     expect(lsdl?.isCombo).toBe(true);
@@ -89,7 +89,7 @@ describe("enrichedSubjectChartRows", () => {
 
   it("mode 'all' includes both combo rows and individual subdisciplines", () => {
     const rows = enrichedSubjectChartRows(cap2Data(), "all", mondayOf, "all", now);
-    const labels = rows.map((r: any) => r.label);
+    const labels = rows.map((r: { label: string }) => r.label);
     expect(labels).toContain("KHTN");
     expect(labels).toContain("LS&ĐL");
     expect(labels).toContain("Hóa");
@@ -102,7 +102,7 @@ describe("enrichedSubjectChartRows", () => {
 
   it("mode 'combos' rolls up subdisciplines into KHTN and LS&ĐL", () => {
     const rows = enrichedSubjectChartRows(cap2Data(), "all", mondayOf, "combos", now);
-    const labels = rows.map((r: any) => r.label);
+    const labels = rows.map((r: { label: string }) => r.label);
     expect(labels).toEqual(["KHTN", "LS&ĐL", "Toán"]);
   });
 });

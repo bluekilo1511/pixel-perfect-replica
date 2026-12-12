@@ -36,10 +36,7 @@ export function getStaleTasks(data: AppData, today: string): Task[] {
 }
 
 /** Calculate reward for sacrificing a specific task to the Void. */
-export function calculateVoidReward(
-  task: Task,
-  random: () => number = Math.random,
-): VoidReward {
+export function calculateVoidReward(task: Task, random: () => number = Math.random): VoidReward {
   // Base 6 coins, plus 1 coin per 15 minutes of duration (capped at +10)
   const minuteBonus = Math.min(10, Math.floor(task.minutes / 15));
   const coins = 6 + minuteBonus;

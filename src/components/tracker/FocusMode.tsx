@@ -15,7 +15,15 @@ import { SecretManifestoModal } from "./SecretManifestoModal";
 import { PetHoldRing } from "./PetHoldRing";
 import { usePetHoldTrigger } from "@/lib/tracker/usePetHoldTrigger";
 import { AmbientControl } from "./AmbientControl";
-import { X, Maximize2, Minimize2, Sparkles, Coffee, AlertTriangle, ShieldAlert } from "lucide-react";
+import {
+  X,
+  Maximize2,
+  Minimize2,
+  Sparkles,
+  Coffee,
+  AlertTriangle,
+  ShieldAlert,
+} from "lucide-react";
 
 const fmt = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -48,7 +56,11 @@ export function FocusMode({
 }: FocusModeProps) {
   const [isFs, setIsFs] = useState(false);
   const [manifestoOpen, setManifestoOpen] = useState(false);
-  const { isHolding, holdProgress, handlers: petHoldHandlers } = usePetHoldTrigger({
+  const {
+    isHolding,
+    holdProgress,
+    handlers: petHoldHandlers,
+  } = usePetHoldTrigger({
     onHoldComplete: () => {
       setManifestoOpen(true);
     },
@@ -191,7 +203,8 @@ export function FocusMode({
             </span>
 
             <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-1.5 text-xs text-white/70 backdrop-blur-md">
-              {MOOD_META[mood].face} {SPECIES[pet.species].name} đang canh chừng để bạn không xao nhãng…
+              {MOOD_META[mood].face} {SPECIES[pet.species].name} đang canh chừng để bạn không xao
+              nhãng…
             </div>
           </div>
 

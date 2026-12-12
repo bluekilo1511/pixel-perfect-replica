@@ -255,7 +255,7 @@ export function detectSubDiscipline(
   }
 
   // 2. Token / word boundary match
-  const tokens = t.split(/[\s()[\]:,_\-]+/).filter(Boolean);
+  const tokens = t.split(/[\s()[\]:,_-]+/).filter(Boolean);
   for (const sub of cfg.subDisciplines) {
     for (const a of sub.aliases) {
       const aLower = a.toLowerCase();
@@ -264,7 +264,10 @@ export function detectSubDiscipline(
       } else {
         if (tokens.includes(aLower)) {
           // If checking KHTN, avoid matching "lí" in "địa lí" or "địa lý"
-          if (cfg.key === "KHTN" && (tokens.includes("địa") || t.includes("địa lí") || t.includes("địa lý"))) {
+          if (
+            cfg.key === "KHTN" &&
+            (tokens.includes("địa") || t.includes("địa lí") || t.includes("địa lý"))
+          ) {
             continue;
           }
           return sub;
@@ -346,9 +349,7 @@ export function detectCap2Merges(
       const lower = n.trim().toLowerCase();
       if (lower === target.trim().toLowerCase()) return false;
       if (existingTarget && lower === existingTarget.trim().toLowerCase()) return false;
-      return cfg.subDisciplines.some((sub) =>
-        sub.aliases.some((a) => a.toLowerCase() === lower),
-      );
+      return cfg.subDisciplines.some((sub) => sub.aliases.some((a) => a.toLowerCase() === lower));
     });
 
     if (orphans.length > 0) {
@@ -388,12 +389,8 @@ export function mergeCap2Integrated(
     const entrySubLower = entry.subject.trim().toLowerCase();
     if (!orphanLowers.includes(entrySubLower)) return entry;
 
-    const matchedOrphan = orphanSubjects.find(
-      (o) => o.trim().toLowerCase() === entrySubLower,
-    );
-    const subMeta = matchedOrphan
-      ? detectSubDiscipline(config, matchedOrphan)
-      : null;
+    const matchedOrphan = orphanSubjects.find((o) => o.trim().toLowerCase() === entrySubLower);
+    const subMeta = matchedOrphan ? detectSubDiscipline(config, matchedOrphan) : null;
     const tag = subMeta ? subMeta.short : matchedOrphan || "";
 
     const existingTitle = (entry.title || "").trim();
@@ -415,13 +412,12 @@ export function mergeCap2Integrated(
   const nextGradeExtras = data.gradeExtras.map((extra) => {
     const extraSubLower = extra.subject.trim().toLowerCase();
     if (!orphanLowers.includes(extraSubLower)) return extra;
-    const matchedOrphan = orphanSubjects.find(
-      (o) => o.trim().toLowerCase() === extraSubLower,
-    );
+    const matchedOrphan = orphanSubjects.find((o) => o.trim().toLowerCase() === extraSubLower);
     const label = (extra.label || "").trim();
-    const nextLabel = matchedOrphan && !label.toLowerCase().includes(matchedOrphan.toLowerCase())
-      ? `${label} (${matchedOrphan})`
-      : label;
+    const nextLabel =
+      matchedOrphan && !label.toLowerCase().includes(matchedOrphan.toLowerCase())
+        ? `${label} (${matchedOrphan})`
+        : label;
 
     return {
       ...extra,
@@ -516,7 +512,6 @@ export function mergeAllCap2(
   return current;
 }
 
-
 // ---------------------------------------------------------------------------
 // Subject pickers: môn tổ hợp kèm môn lẻ bên trong
 // ---------------------------------------------------------------------------
@@ -567,9 +562,26 @@ export function studySubjectOptionGroups(subjects: string[]): SubjectOptionGroup
 // ---------------------------------------------------------------------------
 
 const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
-const tokenize = (s: string) => norm(s).split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
+const tokenize = (s: string) =>
+  norm(s)
+    .split(/[^\p{L}\p{N}&]+/u)
+    .filter(Boolean);
 /** Tokens too generic to identify a subject on their own ("Tin học" ≠ "Hóa học"). */
-const GENERIC_TOKENS = new Set(["học", "hoc", "lí", "lý", "li", "ly", "và", "va", "&", "môn", "mon", "tiếng", "tieng"]);
+const GENERIC_TOKENS = new Set([
+  "học",
+  "hoc",
+  "lí",
+  "lý",
+  "li",
+  "ly",
+  "và",
+  "va",
+  "&",
+  "môn",
+  "mon",
+  "tiếng",
+  "tieng",
+]);
 
 /**
  * Finds which study subject a text refers to, among the user's subjects plus the
@@ -577,7 +589,10 @@ const GENERIC_TOKENS = new Set(["học", "hoc", "lí", "lý", "li", "ly", "và",
  * exact name → môn lẻ ("KHTN (Hóa)" → Hoá học, "Sử" → Lịch sử) → môn tổ hợp alias
  * ("LSĐL" → LS&ĐL) → contained name → key word ("N.Văn" → Ngữ văn, "T.Anh" → Tiếng Anh).
  */
-export function resolveStudySubject(subjects: string[], text: string | undefined | null): string | undefined {
+export function resolveStudySubject(
+  subjects: string[],
+  text: string | undefined | null,
+): string | undefined {
   if (!text || !text.trim()) return undefined;
   const t = norm(text);
   const options = studySubjectOptionGroups(subjects).flatMap((g) => g.options.map((o) => o.value));
@@ -592,7 +607,10 @@ export function resolveStudySubject(subjects: string[], text: string | undefined
       if (!sub || sub.short === "Chung") continue;
       const existing = subjects
         .filter((x) => getCap2ParentConfig(x)?.sub.name === sub.name)
-        .sort((a, b) => Number(t.includes(norm(b))) - Number(t.includes(norm(a))) || b.length - a.length)[0];
+        .sort(
+          (a, b) =>
+            Number(t.includes(norm(b))) - Number(t.includes(norm(a))) || b.length - a.length,
+        )[0];
       if (existing) return existing;
       const viaOption = options.find((o) => getCap2ParentConfig(o)?.sub.name === sub.name);
       if (viaOption) return viaOption;

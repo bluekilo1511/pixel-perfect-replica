@@ -117,7 +117,9 @@ export function ConstellationMap() {
       }
       celebrate();
       claimAchievement(id);
-      toast.success(`✨ Đã thắp sáng vì sao "${ACHIEVEMENTS[id].name}" (+${ACHIEVEMENT_REWARD} 🦎)!`);
+      toast.success(
+        `✨ Đã thắp sáng vì sao "${ACHIEVEMENTS[id].name}" (+${ACHIEVEMENT_REWARD} 🦎)!`,
+      );
     } else if (!unlocked) {
       toast.info(`Manh mối: ${ACHIEVEMENTS[id].clue}`);
     }
@@ -150,13 +152,16 @@ export function ConstellationMap() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-white">Bản Đồ Chòm Sao (Constellations)</h2>
+                <h2 className="text-xl font-bold tracking-tight text-white">
+                  Bản Đồ Chòm Sao (Constellations)
+                </h2>
                 <span className="rounded-full border border-sky-400/30 bg-sky-500/20 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
                   Interactive Star Chart
                 </span>
               </div>
               <p className="text-xs text-white/60">
-                Thắp sáng các vì sao thành tựu trên bầu trời vũ trụ. Bấm vào vì sao vàng để thu hoạch ngọc 🦎.
+                Thắp sáng các vì sao thành tựu trên bầu trời vũ trụ. Bấm vào vì sao vàng để thu
+                hoạch ngọc 🦎.
               </p>
             </div>
           </div>
@@ -199,11 +204,21 @@ export function ConstellationMap() {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-white/70">
               <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
-              <span>Đã thắp sáng: <strong className="text-white">{unlockedCount}/{constel.stars.length}</strong></span>
+              <span>
+                Đã thắp sáng:{" "}
+                <strong className="text-white">
+                  {unlockedCount}/{constel.stars.length}
+                </strong>
+              </span>
             </div>
             <div className="flex items-center gap-1.5 text-white/70">
               <Award className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Đã nhận: <strong className="text-white">{claimedCount}/{constel.stars.length}</strong></span>
+              <span>
+                Đã nhận:{" "}
+                <strong className="text-white">
+                  {claimedCount}/{constel.stars.length}
+                </strong>
+              </span>
             </div>
           </div>
         </div>
@@ -217,12 +232,17 @@ export function ConstellationMap() {
           />
 
           {/* SVG Connection Lines */}
-          <svg className="absolute inset-0 h-full w-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <svg
+            className="absolute inset-0 h-full w-full pointer-events-none"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
             {constel.lines.map(([fromIdx, toIdx], idx) => {
               const p1 = constel.stars[fromIdx];
               const p2 = constel.stars[toIdx];
               if (!p1 || !p2) return null;
-              const bothUnlocked = !!data.achievements.unlocked[p1.id] && !!data.achievements.unlocked[p2.id];
+              const bothUnlocked =
+                !!data.achievements.unlocked[p1.id] && !!data.achievements.unlocked[p2.id];
 
               return (
                 <line
@@ -256,7 +276,11 @@ export function ConstellationMap() {
                 style={{ left: `${s.x}%`, top: `${s.y}%` }}
                 aria-label={`${ach.name} - ${unlocked ? (claimed ? "Đã nhận" : "Bấm để nhận") : "Chưa mở"}`}
                 className={`group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-transform focus:outline-none ${
-                  canClaim ? "animate-pulse scale-125 z-20" : isSelected ? "scale-125 z-20" : "hover:scale-110 z-10"
+                  canClaim
+                    ? "animate-pulse scale-125 z-20"
+                    : isSelected
+                      ? "scale-125 z-20"
+                      : "hover:scale-110 z-10"
                 }`}
               >
                 {/* Aura Ring */}
@@ -286,7 +310,9 @@ export function ConstellationMap() {
                 {/* Quick Label */}
                 <span
                   className={`pointer-events-none absolute -bottom-5 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium transition-opacity ${
-                    isSelected ? "opacity-100 bg-black/80 text-white" : "opacity-0 group-hover:opacity-100 bg-black/60 text-white/80"
+                    isSelected
+                      ? "opacity-100 bg-black/80 text-white"
+                      : "opacity-0 group-hover:opacity-100 bg-black/60 text-white/80"
                   }`}
                 >
                   {unlocked ? ach.name : "???"}
@@ -339,7 +365,9 @@ export function ConstellationMap() {
           ) : (
             <div className="flex items-center gap-2 text-xs text-white/50">
               <Info className="h-4 w-4" />
-              <span>Bấm vào một vì sao bất kỳ trên bầu trời để xem chi tiết và manh mối kích hoạt.</span>
+              <span>
+                Bấm vào một vì sao bất kỳ trên bầu trời để xem chi tiết và manh mối kích hoạt.
+              </span>
             </div>
           )}
         </div>

@@ -66,7 +66,9 @@ export const MeditationTab: React.FC = () => {
   // Phiên thiền được lưu vào localStorage theo mốc thời gian kết thúc, nên
   // chuyển tab / bấm nhầm chỗ khác / reload đều không làm mất phiên.
   const saved = useRef(loadSession()).current;
-  const [technique, setTechnique] = useState<MeditationTechnique>(saved?.technique ?? "box_breathing");
+  const [technique, setTechnique] = useState<MeditationTechnique>(
+    saved?.technique ?? "box_breathing",
+  );
   const [selectedMinutes, setSelectedMinutes] = useState(saved?.minutes ?? 5);
   const [endsAt, setEndsAt] = useState<number | null>(
     saved?.endsAt && saved.endsAt > Date.now() ? saved.endsAt : null,
@@ -90,11 +92,19 @@ export const MeditationTab: React.FC = () => {
   );
 
   // Paused = có thời gian còn lại nhưng chưa chạy và chưa xong.
-  const isPaused = !isActive && !showReflection && secondsRemaining > 0 && secondsRemaining < selectedMinutes * 60;
+  const isPaused =
+    !isActive && !showReflection && secondsRemaining > 0 && secondsRemaining < selectedMinutes * 60;
 
   useEffect(() => {
     if (showReflection) {
-      saveSession({ technique, minutes: selectedMinutes, endsAt: null, remaining: 0, reflect: true, finishedMin: lastFinishedMin });
+      saveSession({
+        technique,
+        minutes: selectedMinutes,
+        endsAt: null,
+        remaining: 0,
+        reflect: true,
+        finishedMin: lastFinishedMin,
+      });
     } else if (isActive || isPaused) {
       saveSession({ technique, minutes: selectedMinutes, endsAt, remaining: secondsRemaining });
     } else {
@@ -110,7 +120,9 @@ export const MeditationTab: React.FC = () => {
   const playBowlChime = () => {
     if (!soundEnabled) return;
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioCtx();
       }
@@ -128,7 +140,7 @@ export const MeditationTab: React.FC = () => {
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, now);
 
-        const volume = (0.2 / (idx + 1));
+        const volume = 0.2 / (idx + 1);
         gain.gain.setValueAtTime(0, now);
         gain.gain.linearRampToValueAtTime(volume, now + 0.1);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
@@ -216,7 +228,8 @@ export const MeditationTab: React.FC = () => {
 
   // Hoàn thành sớm: chỉ tính số phút đã thật sự ngồi thiền.
   const handleCompleteSession = () => {
-    const left = endsAt !== null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : secondsRemaining;
+    const left =
+      endsAt !== null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : secondsRemaining;
     const elapsedMin = Math.max(1, Math.round((selectedMinutes * 60 - left) / 60));
     finishSession(Math.min(selectedMinutes, elapsedMin));
   };
@@ -268,9 +281,18 @@ export const MeditationTab: React.FC = () => {
   };
 
   const breathGuide = {
-    inhale: { label: "Hít vào thật sâu...", scale: "scale-125 bg-blue-500/20 text-blue-600 dark:text-blue-400" },
-    hold1: { label: "Giữ hơi tĩnh lặng...", scale: "scale-125 bg-indigo-500/20 text-indigo-600 dark:text-indigo-400" },
-    exhale: { label: "Thở ra từ từ xả hết căng thẳng...", scale: "scale-90 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400" },
+    inhale: {
+      label: "Hít vào thật sâu...",
+      scale: "scale-125 bg-blue-500/20 text-blue-600 dark:text-blue-400",
+    },
+    hold1: {
+      label: "Giữ hơi tĩnh lặng...",
+      scale: "scale-125 bg-indigo-500/20 text-indigo-600 dark:text-indigo-400",
+    },
+    exhale: {
+      label: "Thở ra từ từ xả hết căng thẳng...",
+      scale: "scale-90 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400",
+    },
     hold2: { label: "Tĩnh lặng nghỉ ngơi...", scale: "scale-90 bg-muted/60 text-muted-foreground" },
   }[breathPhase];
 
@@ -286,7 +308,8 @@ export const MeditationTab: React.FC = () => {
             Không Gian Thiền & Tĩnh Tâm
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gác lại âu lo, điều hòa nhịp thở và nạp lại năng lượng cho tâm trí trước khi tiếp tục hành trình!
+            Gác lại âu lo, điều hòa nhịp thở và nạp lại năng lượng cho tâm trí trước khi tiếp tục
+            hành trình!
           </p>
         </div>
 
@@ -301,7 +324,11 @@ export const MeditationTab: React.FC = () => {
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all"
             title="Bật/Tắt chuông thiền"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-primary" /> : <VolumeX className="w-4 h-4 text-muted-foreground" />}
+            {soundEnabled ? (
+              <Volume2 className="w-4 h-4 text-primary" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-muted-foreground" />
+            )}
             <span>Chuông tĩnh tâm</span>
           </button>
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/5 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">
@@ -319,7 +346,8 @@ export const MeditationTab: React.FC = () => {
             Tổng thời gian tĩnh tâm
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalMinutes} <span className="text-sm font-normal text-muted-foreground">phút</span>
+            {stats.totalMinutes}{" "}
+            <span className="text-sm font-normal text-muted-foreground">phút</span>
           </div>
         </div>
 
@@ -329,7 +357,8 @@ export const MeditationTab: React.FC = () => {
             Tổng số phiên thiền
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalSessions} <span className="text-sm font-normal text-muted-foreground">phiên</span>
+            {stats.totalSessions}{" "}
+            <span className="text-sm font-normal text-muted-foreground">phiên</span>
           </div>
         </div>
 
@@ -339,7 +368,8 @@ export const MeditationTab: React.FC = () => {
             Ngày rèn luyện tâm trí
           </div>
           <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.activeDays} <span className="text-sm font-normal text-muted-foreground">ngày</span>
+            {stats.activeDays}{" "}
+            <span className="text-sm font-normal text-muted-foreground">ngày</span>
           </div>
         </div>
       </div>
@@ -401,7 +431,11 @@ export const MeditationTab: React.FC = () => {
                   {formatTimer(secondsRemaining)}
                 </span>
                 <span className="text-xs font-semibold mt-2 px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
-                  {isActive ? (technique === "silent" ? "Tĩnh lặng an trú" : breathGuide.label) : `${selectedMinutes} phút`}
+                  {isActive
+                    ? technique === "silent"
+                      ? "Tĩnh lặng an trú"
+                      : breathGuide.label
+                    : `${selectedMinutes} phút`}
                 </span>
               </div>
             </div>
@@ -486,7 +520,9 @@ export const MeditationTab: React.FC = () => {
                   }`}
                 >
                   <span>{p.label}</span>
-                  {selectedMinutes === p.minutes && <CheckCircle2 className="w-4 h-4 text-primary" />}
+                  {selectedMinutes === p.minutes && (
+                    <CheckCircle2 className="w-4 h-4 text-primary" />
+                  )}
                 </button>
               ))}
             </div>
@@ -504,7 +540,9 @@ export const MeditationTab: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">Tâm trạng hiện tại của bạn:</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Tâm trạng hiện tại của bạn:
+                </label>
                 <div className="grid grid-cols-4 gap-1.5 text-center">
                   {[
                     { id: 1, label: "Thảnh thơi", emoji: "🍃" },
@@ -530,7 +568,9 @@ export const MeditationTab: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">Nhật ký tĩnh tâm (tùy chọn):</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Nhật ký tĩnh tâm (tùy chọn):
+                </label>
                 <textarea
                   rows={2}
                   placeholder="Một suy nghĩ tích cực, cảm giác cơ thể hoặc bài học nhẹ nhàng vừa nhận ra..."
@@ -558,12 +598,13 @@ export const MeditationTab: React.FC = () => {
             </form>
           ) : (
             <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-4 flex items-center gap-3.5">
-              <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">
-                🧘
-              </div>
+              <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">🧘</div>
               <div className="text-xs leading-relaxed text-foreground">
-                <span className="font-bold text-indigo-600 dark:text-indigo-400 block text-sm">Chánh Niệm Mỗi Ngày</span>
-                "Chỉ cần 5 phút tĩnh lặng cũng đủ giúp nhịp tim ổn định và nâng cao khả năng tập trung cho phiên học tiếp theo!"
+                <span className="font-bold text-indigo-600 dark:text-indigo-400 block text-sm">
+                  Chánh Niệm Mỗi Ngày
+                </span>
+                "Chỉ cần 5 phút tĩnh lặng cũng đủ giúp nhịp tim ổn định và nâng cao khả năng tập
+                trung cho phiên học tiếp theo!"
               </div>
             </div>
           )}
@@ -577,15 +618,15 @@ export const MeditationTab: React.FC = () => {
             <Heart className="w-5 h-5 text-pink-500" />
             Nhật ký các phiên tĩnh tâm
           </h3>
-          <span className="text-xs text-muted-foreground">
-            {meditations.length} phiên đã lưu
-          </span>
+          <span className="text-xs text-muted-foreground">{meditations.length} phiên đã lưu</span>
         </div>
 
         {meditations.length === 0 ? (
           <div className="text-center py-10 border border-dashed border-border rounded-xl">
             <Smile className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
-            <p className="text-sm text-muted-foreground font-medium">Chưa có phiên thiền nào được lưu.</p>
+            <p className="text-sm text-muted-foreground font-medium">
+              Chưa có phiên thiền nào được lưu.
+            </p>
             <p className="text-xs text-muted-foreground/80 mt-1">
               Hãy chọn 3 hoặc 5 phút và bắt đầu phiên thiền đầu tiên của bạn nhé!
             </p>
@@ -612,9 +653,15 @@ export const MeditationTab: React.FC = () => {
                   <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
                     <span>{m.date}</span>
                     {m.mood && (
-                      <span>• Tâm trạng: {["Thảnh thơi", "Nhẹ nhõm", "Bình yên", "Tập trung"][m.mood - 1] ?? "Tích cực"}</span>
+                      <span>
+                        • Tâm trạng:{" "}
+                        {["Thảnh thơi", "Nhẹ nhõm", "Bình yên", "Tập trung"][m.mood - 1] ??
+                          "Tích cực"}
+                      </span>
                     )}
-                    {m.reflection && <span className="italic text-foreground/80">"{m.reflection}"</span>}
+                    {m.reflection && (
+                      <span className="italic text-foreground/80">"{m.reflection}"</span>
+                    )}
                   </div>
                 </div>
 

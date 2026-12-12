@@ -55,8 +55,14 @@ export function loadSecretManifesto(): SecretManifesto {
     return {
       ...defaultSecretManifesto(),
       ...parsed,
-      title: typeof parsed.title === "string" ? parsed.title.normalize("NFC") : defaultSecretManifesto().title,
-      content: typeof parsed.content === "string" ? parsed.content.normalize("NFC") : defaultSecretManifesto().content,
+      title:
+        typeof parsed.title === "string"
+          ? parsed.title.normalize("NFC")
+          : defaultSecretManifesto().title,
+      content:
+        typeof parsed.content === "string"
+          ? parsed.content.normalize("NFC")
+          : defaultSecretManifesto().content,
     };
   } catch {
     return defaultSecretManifesto();
