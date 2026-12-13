@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Wand2, X, FastForward } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Wand2, X, FastForward, GripVertical, Ban } from "lucide-react";
 import {
   autoSchedule,
   busyBlocks,
   clearWindow,
+  dropMinute,
   findClash,
   fmtHM,
   moveTaskTo,
+  orderBy,
   parseHM,
   schedulableTasks,
   shiftTask,
   taskWindow,
   withWindow,
   type AutoScheduleResult,
+  type OrderMode,
 } from "@/lib/tracker/autoSchedule";
+import { fixedBlocksFor } from "@/lib/tracker/fixedBlocks";
+import { startPointerDrag } from "@/lib/tracker/pointerDrag";
+import { FixedBlocksPanel } from "./FixedBlocksPanel";
 import type { Task } from "@/lib/tracker/model";
 import { useTracker } from "@/lib/tracker/store";
 import { dateStr, makeTask, PRIORITY_META } from "@/lib/tracker/model";
@@ -51,6 +57,8 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
   // 2. Personal schedule slots today
   const personalDay = data.personal.days[dayIndex];
   const personalSlots = personalDay?.slots ?? [];
+  const fixedToday = fixedBlocksFor(data.fixedBlocks, dayIndex, today);
+  const [fixedOpen, setFixedOpen] = useState(false);
 
   // 3. Today's tasks
   const todayTasks = data.tasks.filter((t) => t.date === today);
@@ -64,21 +72,93 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
   const [breakMin, setBreakMin] = useState(5);
   const [reshuffle, setReshuffle] = useState(true);
   const [stepMin, setStepMin] = useState(15);
+  const [orderMode, setOrderMode] = useState<OrderMode>("priority");
+  const [manualIds, setManualIds] = useState<string[]>([]);
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
 
   const openPlanner = () => {
     setFromStr(fmtHM(Math.max(6 * 60, nextFive)));
     setPlanOpen((o) => !o);
   };
 
-  const plan = useMemo((): { result: AutoScheduleResult; pool: Task[] } | null => {
+  const plan = useMemo((): {
+    result: AutoScheduleResult;
+    pool: Task[];
+    ordered: Task[];
+  } | null => {
     if (!planOpen) return null;
     const pool = schedulableTasks(data.tasks, today, reshuffle);
     const busy = busyBlocks(data, today, dayIndex, new Set(pool.map((t) => t.id)));
     const from = parseHM(fromStr) ?? nextFive;
     const until = parseHM(untilStr) ?? 22 * 60 + 30;
-    return { result: autoSchedule(pool, busy, { from, until, breakMin }), pool };
+    let ordered: Task[];
+    if (orderMode === "manual") {
+      const byId = new Map(pool.map((t) => [t.id, t]));
+      const kept = manualIds.map((id) => byId.get(id)).filter((t): t is Task => !!t);
+      const rest = orderBy(
+        pool.filter((t) => !manualIds.includes(t.id)),
+        "priority",
+      );
+      ordered = [...kept, ...rest];
+    } else {
+      ordered = orderBy(pool, orderMode);
+    }
+    const included = ordered.filter((t) => !excluded.has(t.id));
+    return {
+      result: autoSchedule(included, busy, { from, until, breakMin, keepOrder: true }),
+      pool,
+      ordered,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planOpen, data, today, dayIndex, reshuffle, fromStr, untilStr, breakMin]);
+  }, [
+    planOpen,
+    data,
+    today,
+    dayIndex,
+    reshuffle,
+    fromStr,
+    untilStr,
+    breakMin,
+    orderMode,
+    manualIds,
+    excluded,
+  ]);
+
+  // Tự sắp thứ tự: mọi thao tác đổi chỗ chuyển sang chế độ "Tự sắp".
+  const reorder = (from: number, to: number) => {
+    if (!plan || from === to || to < 0 || to >= plan.ordered.length) return;
+    const ids = plan.ordered.map((t) => t.id);
+    const [moved] = ids.splice(from, 1);
+    if (moved === undefined) return;
+    ids.splice(to, 0, moved);
+    setManualIds(ids);
+    setOrderMode("manual");
+  };
+  const toggleExcluded = (id: string) =>
+    setExcluded((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const [orderDrag, setOrderDrag] = useState<{ from: number; over: number } | null>(null);
+  const beginOrderDrag = (e: React.PointerEvent, idx: number) => {
+    e.preventDefault();
+    let over = idx;
+    startPointerDrag(e, {
+      threshold: 3,
+      onStart: () => setOrderDrag({ from: idx, over: idx }),
+      onMove: (x, y) => {
+        const el = document.elementFromPoint(x, y)?.closest("[data-order-idx]");
+        if (el) over = Number(el.getAttribute("data-order-idx"));
+        setOrderDrag({ from: idx, over });
+      },
+      onEnd: (_x, _y, moved) => {
+        setOrderDrag(null);
+        if (moved) reorder(idx, over);
+      },
+    });
+  };
 
   const applyPlan = () => {
     if (!plan || plan.result.placed.length === 0) return;
@@ -148,6 +228,106 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
     toast.success(`⏩ Đã dời ${ids.length} việc thêm ${stepMin} phút`);
   };
 
+  // ── Kéo thả việc giữa các khung giờ ──
+  const [drag, setDrag] = useState<{
+    taskId: string;
+    x: number;
+    y: number;
+    target: number | "unschedule" | null;
+  } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+
+  const targetAt = (x: number, y: number): number | "unschedule" | null => {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    if (el.closest("[data-drop-unschedule]")) return "unschedule";
+    const row = el.closest("[data-hour]");
+    if (!row) return null;
+    const hour = Number(row.getAttribute("data-hour"));
+    const r = row.getBoundingClientRect();
+    return dropMinute(hour, (y - r.top) / Math.max(1, r.height), 15);
+  };
+
+  const dropWindow = (t: Task, start: number) => {
+    const w = taskWindow(t);
+    const len = w ? w.end - w.start : Math.max(5, t.minutes || 30);
+    return { start, end: start + len };
+  };
+
+  const dropTask = (id: string, target: number | "unschedule") => {
+    const t = data.tasks.find((x) => x.id === id);
+    if (!t) return;
+    if (target === "unschedule") {
+      if (taskWindow(t)) unschedule(id);
+      return;
+    }
+    const { start, end } = dropWindow(t, target);
+    // Thả tay = giờ người dùng chốt → bỏ dấu 🪄 để "xếp lại" không dời nó đi.
+    const next = withWindow(t, start, end, false);
+    update((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === id ? next : x)) }));
+    const busy = busyBlocks(data, today, dayIndex, new Set([id]));
+    const clash = findClash(busy, start, end, id);
+    if (!clash) {
+      toast.success(`Đã dời "${t.title}" sang ${fmtHM(start)}`, { id: "tl-drop" });
+      return;
+    }
+    // Gợi ý chỗ trống gần nhất phía sau.
+    const free = autoSchedule([{ ...t, minutes: end - start }], busy, {
+      from: start,
+      until: 23 * 60 + 59,
+      breakMin: 0,
+      keepOrder: true,
+    }).placed[0];
+    toast.warning(`⚠️ ${fmtHM(start)} trùng với "${clash.label}"`, {
+      id: "tl-drop",
+      ...(free
+        ? {
+            action: {
+              label: `Né sang ${fmtHM(free.start)}`,
+              onClick: () =>
+                update((d) => ({
+                  ...d,
+                  tasks: d.tasks.map((x) =>
+                    x.id === id ? withWindow(x, free.start, free.end, false) : x,
+                  ),
+                })),
+            },
+          }
+        : {}),
+    });
+  };
+
+  const beginTaskDrag = (e: React.PointerEvent, id: string, onClick?: () => void) => {
+    if (e.pointerType === "mouse") e.preventDefault();
+    startPointerDrag(e, {
+      onStart: () => setDrag({ taskId: id, x: e.clientX, y: e.clientY, target: null }),
+      onMove: (x, y) => setDrag({ taskId: id, x, y, target: targetAt(x, y) }),
+      onEnd: (_x, _y, moved) => {
+        const last = dragRef.current;
+        setDrag(null);
+        if (!moved) {
+          onClick?.();
+          return;
+        }
+        if (last && last.target !== null) dropTask(id, last.target);
+      },
+    });
+  };
+
+  const dragTask = drag ? data.tasks.find((t) => t.id === drag.taskId) : undefined;
+  const dragPreview = (() => {
+    if (!drag || !dragTask || typeof drag.target !== "number") return null;
+    const w = dropWindow(dragTask, drag.target);
+    const clash = findClash(
+      busyBlocks(data, today, dayIndex, new Set([dragTask.id])),
+      w.start,
+      w.end,
+      dragTask.id,
+    );
+    return { ...w, clash };
+  })();
+
   const handleCreateAtHour = (hour: number) => {
     const timeStr = `${String(hour).padStart(2, "0")}:00`;
     const title = window.prompt(`Thêm nhiệm vụ lúc ${timeStr}:`);
@@ -190,6 +370,20 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
           </Button>
           <Button
             size="sm"
+            variant={fixedOpen ? "secondary" : "outline"}
+            onClick={() => setFixedOpen((o) => !o)}
+            className="h-8 gap-1.5"
+            title="Khung giờ cố định hằng ngày: ăn, tắm, ngủ trưa…"
+          >
+            <Ban className="h-3.5 w-3.5" /> Khung cố định
+            {(data.fixedBlocks?.length ?? 0) > 0 && (
+              <span className="rounded-full bg-muted px-1.5 text-[10px]">
+                {data.fixedBlocks?.length}
+              </span>
+            )}
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
             onClick={pushRemaining}
             className="h-8 gap-1.5"
@@ -217,14 +411,16 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
         </div>
       </div>
 
+      {fixedOpen && <FixedBlocksPanel today={today} onClose={() => setFixedOpen(false)} />}
+
       {planOpen && plan && (
         <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold">🪄 Tự xếp lịch hôm nay</h3>
               <p className="text-xs text-muted-foreground">
-                Xếp việc chưa có giờ vào chỗ trống, né giờ học trường, lịch riêng và việc đã có giờ.
-                Ưu tiên P1 → P4, việc ôn thi lên trước.
+                Xếp việc chưa có giờ vào chỗ trống, né giờ học trường, lịch riêng, khung cố định và
+                việc đã có giờ. Chọn cách sắp, hoặc kéo ⠿ / bấm ▲▼ để tự quyết việc nào trước.
               </p>
             </div>
             <button
@@ -279,24 +475,114 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
             </label>
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="font-semibold text-muted-foreground">Thứ tự:</span>
+            {(
+              [
+                ["priority", "⚑ Theo ưu tiên"],
+                ["short", "⚡ Ngắn trước"],
+                ["long", "🏔️ Dài trước"],
+                ["manual", "✋ Tự sắp"],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  if (m === "manual") setManualIds(plan.ordered.map((t) => t.id));
+                  setOrderMode(m);
+                }}
+                className={`rounded-full px-2.5 py-1 font-semibold ${
+                  orderMode === m
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-background border border-border hover:border-primary"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            {fixedToday.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setFixedOpen(true)}
+                className="ml-auto text-primary hover:underline"
+              >
+                ⛔ Thêm giờ ăn, tắm để né
+              </button>
+            )}
+          </div>
+
           {plan.pool.length === 0 ? (
             <p className="rounded-lg bg-background/70 p-3 text-xs text-muted-foreground">
               Không có việc nào cần xếp: mọi việc hôm nay đều đã có giờ hoặc không cần bấm giờ. 🎉
             </p>
           ) : (
             <div className="space-y-1.5">
-              {plan.result.placed.map((p) => (
-                <div
-                  key={p.taskId}
-                  className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs"
-                >
-                  <span className="font-mono font-semibold text-primary w-[92px] shrink-0">
-                    {fmtHM(p.start)}–{fmtHM(p.end)}
-                  </span>
-                  <span className="flex-1 truncate">{titleOf(p.taskId)}</span>
-                  <span className="text-muted-foreground">{p.end - p.start}p</span>
-                </div>
-              ))}
+              {plan.ordered.map((t, idx) => {
+                const p = plan.result.placed.find((x) => x.taskId === t.id);
+                const off = excluded.has(t.id);
+                const isOver = orderDrag && orderDrag.over === idx && orderDrag.from !== idx;
+                const isDragging = orderDrag?.from === idx;
+                return (
+                  <div
+                    key={t.id}
+                    data-order-idx={idx}
+                    className={`flex items-center gap-2 rounded-lg border px-1.5 py-1.5 text-xs transition ${
+                      isOver ? "border-primary border-dashed bg-primary/10" : "border-border/60"
+                    } ${isDragging ? "opacity-40" : "bg-background/80"} ${off ? "opacity-50" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      onPointerDown={(e) => beginOrderDrag(e, idx)}
+                      className="flex h-6 w-5 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+                      title="Kéo để đổi thứ tự"
+                      aria-label="Kéo để đổi thứ tự"
+                    >
+                      <GripVertical className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-4 text-center font-bold text-muted-foreground">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={!off}
+                      onChange={() => toggleExcluded(t.id)}
+                      title="Bỏ chọn để không xếp việc này"
+                      className="h-3.5 w-3.5"
+                    />
+                    <span className="font-mono font-semibold text-primary w-[86px] shrink-0">
+                      {off ? "bỏ qua" : p ? `${fmtHM(p.start)}–${fmtHM(p.end)}` : "không đủ chỗ"}
+                    </span>
+                    <span className={`flex-1 truncate ${off ? "line-through" : ""}`}>
+                      {t.title}
+                    </span>
+                    {t.priority && (
+                      <span className={`font-bold ${PRIORITY_META[t.priority].flagColor}`}>
+                        {PRIORITY_META[t.priority].short}
+                      </span>
+                    )}
+                    <span className="text-muted-foreground">{Math.max(5, t.minutes)}p</span>
+                    <button
+                      type="button"
+                      onClick={() => reorder(idx, idx - 1)}
+                      disabled={idx === 0}
+                      className="flex h-6 w-6 items-center justify-center rounded hover:bg-muted disabled:opacity-30"
+                      aria-label="Lên trước"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => reorder(idx, idx + 1)}
+                      disabled={idx === plan.ordered.length - 1}
+                      className="flex h-6 w-6 items-center justify-center rounded hover:bg-muted disabled:opacity-30"
+                      aria-label="Xuống sau"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
               {plan.result.unplaced.length > 0 && (
                 <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
                   Không đủ chỗ trước {untilStr}: {plan.result.unplaced.map(titleOf).join(", ")}. Thử
@@ -317,31 +603,45 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
         </div>
       )}
 
-      {!planOpen && untimed.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border bg-card/40 px-3 py-2 text-xs">
+      {((!planOpen && untimed.length > 0) || drag) && (
+        <div
+          data-drop-unschedule
+          className={`sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs transition ${
+            drag?.target === "unschedule"
+              ? "border-destructive bg-destructive/10"
+              : "border-border bg-card/90 backdrop-blur"
+          }`}
+        >
           <span className="font-semibold text-muted-foreground">
-            Chưa có giờ ({untimed.length}):
+            {drag ? "Thả vào đây để bỏ giờ ·" : "Chưa có giờ — kéo vào khung giờ:"} (
+            {untimed.length})
           </span>
           {untimed.slice(0, 6).map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => onSelectTask(t.id)}
-              className="rounded-full bg-muted px-2 py-0.5 hover:bg-muted/70"
+              onPointerDown={(e) => beginTaskDrag(e, t.id, () => onSelectTask(t.id))}
+              className={`flex touch-none cursor-grab items-center gap-1 rounded-full bg-muted px-2 py-0.5 hover:bg-muted/70 active:cursor-grabbing ${
+                drag?.taskId === t.id ? "opacity-40" : ""
+              }`}
+              title="Kéo vào timeline, hoặc bấm để mở"
             >
+              <GripVertical className="h-3 w-3 opacity-50" />
               {t.title} · {t.minutes}p
             </button>
           ))}
           {untimed.length > 6 && (
             <span className="text-muted-foreground">+{untimed.length - 6}</span>
           )}
-          <button
-            type="button"
-            onClick={openPlanner}
-            className="ml-auto font-semibold text-primary hover:underline"
-          >
-            🪄 Xếp giúp
-          </button>
+          {!drag && untimed.length > 0 && (
+            <button
+              type="button"
+              onClick={openPlanner}
+              className="ml-auto font-semibold text-primary hover:underline"
+            >
+              🪄 Xếp giúp
+            </button>
+          )}
         </div>
       )}
 
@@ -368,6 +668,14 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
             });
 
             // Find matching tasks
+            const matchingFixed = fixedToday.filter(
+              (f) => parseInt(f.start.split(":")[0] ?? "", 10) === hour,
+            );
+            const dropHere =
+              dragPreview &&
+              typeof drag?.target === "number" &&
+              Math.floor(drag.target / 60) === hour;
+
             const matchingTasks = todayTasks
               .filter((t) => {
                 const w = taskWindow(t);
@@ -378,9 +686,10 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
             return (
               <div
                 key={hour}
+                data-hour={hour}
                 className={`group flex items-start gap-4 pt-3 transition ${
                   isCurrentHour ? "bg-primary/5 rounded-xl px-2.5 py-2 -mx-2" : ""
-                }`}
+                } ${dropHere ? "rounded-xl bg-primary/10 ring-2 ring-primary/50 px-2.5 -mx-2" : ""}`}
               >
                 {/* Time Column */}
                 <div className="w-14 shrink-0 text-right">
@@ -410,6 +719,50 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
                     </div>
                   ))}
 
+                  {/* Drop preview */}
+                  {dropHere && dragPreview && (
+                    <div
+                      className={`rounded-lg border-2 border-dashed px-2.5 py-1 text-xs font-semibold ${
+                        dragPreview.clash
+                          ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : "border-primary bg-primary/10 text-primary"
+                      }`}
+                    >
+                      Thả vào {fmtHM(dragPreview.start)}–{fmtHM(dragPreview.end)}
+                      {dragPreview.clash && ` · trùng "${dragPreview.clash.label}"`}
+                    </div>
+                  )}
+
+                  {/* Fixed daily blocks */}
+                  {matchingFixed.map((f) => (
+                    <div
+                      key={f.id}
+                      className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground"
+                    >
+                      <span>
+                        {f.emoji} <span className="font-semibold">{f.title}</span>
+                      </span>
+                      <span className="ml-auto font-mono opacity-80">
+                        {f.start}–{f.end}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update((d) => ({
+                            ...d,
+                            fixedBlocks: (d.fixedBlocks ?? []).map((b) =>
+                              b.id === f.id ? { ...b, skipDate: today } : b,
+                            ),
+                          }))
+                        }
+                        className="rounded px-1 text-[10px] hover:bg-background hover:text-foreground"
+                        title="Hôm nay không có khung này"
+                      >
+                        tắt hôm nay
+                      </button>
+                    </div>
+                  ))}
+
                   {/* Personal slots */}
                   {matchingPersonal.map((s) => (
                     <div
@@ -435,8 +788,23 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
                           isSelected
                             ? "border-primary bg-primary/15 font-semibold"
                             : "border-border/60 bg-background/80 hover:bg-background"
-                        } ${t.completed ? "opacity-50" : ""}`}
+                        } ${t.completed ? "opacity-50" : ""} ${
+                          drag?.taskId === t.id ? "opacity-40" : ""
+                        }`}
                       >
+                        {!t.completed && !t.fromSlotId && (
+                          <span
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              beginTaskDrag(e, t.id);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="-ml-1 flex h-6 w-4 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+                            title="Kéo sang khung giờ khác"
+                          >
+                            <GripVertical className="h-3.5 w-3.5" />
+                          </span>
+                        )}
                         <input
                           type="checkbox"
                           checked={t.completed}
@@ -513,7 +881,9 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
                   {/* Empty Slot prompt button */}
                   {matchingSchool.length === 0 &&
                     matchingPersonal.length === 0 &&
-                    matchingTasks.length === 0 && (
+                    matchingFixed.length === 0 &&
+                    matchingTasks.length === 0 &&
+                    !dropHere && (
                       <button
                         type="button"
                         onClick={() => handleCreateAtHour(hour)}
@@ -530,6 +900,22 @@ export function TimelineView({ onSelectTask, selectedTaskId }: Props) {
           })}
         </div>
       </div>
+
+      {drag && dragTask && (
+        <div
+          className="pointer-events-none fixed z-[100] max-w-[240px] -translate-y-1/2 rounded-lg border border-primary bg-background/95 px-2.5 py-1.5 text-xs font-semibold shadow-xl"
+          style={{ left: drag.x + 14, top: drag.y }}
+        >
+          <div className="truncate">{dragTask.title}</div>
+          <div className="font-mono text-[10px] text-muted-foreground">
+            {drag.target === "unschedule"
+              ? "→ bỏ giờ"
+              : dragPreview
+                ? `→ ${fmtHM(dragPreview.start)}–${fmtHM(dragPreview.end)}`
+                : "kéo vào một khung giờ"}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

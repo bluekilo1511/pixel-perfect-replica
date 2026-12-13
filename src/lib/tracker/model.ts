@@ -114,6 +114,7 @@ import {
   type RoutineExercise,
 } from "./workout";
 import { normalizeMeditations, type MeditationEntry } from "./meditation";
+import { normalizeFixedBlocks, type FixedBlock } from "./fixedBlocks";
 import {
   defaultStudyRewards,
   normalizeStudyHistory,
@@ -444,6 +445,7 @@ export interface AppData {
   workouts?: WorkoutEntry[];
   workoutRoutines?: WorkoutRoutine[];
   meditations?: MeditationEntry[];
+  fixedBlocks?: FixedBlock[]; // khung giờ cố định hằng ngày (ăn, tắm…) để xếp lịch né ra
   [extra: string]: unknown;
 }
 
@@ -590,6 +592,7 @@ export function defaultData(): AppData {
     workouts: [],
     workoutRoutines: [],
     meditations: [],
+    fixedBlocks: [],
   };
 }
 
@@ -1004,6 +1007,7 @@ export function migrate(raw: unknown): AppData {
     workouts: normalizeWorkouts(r.workouts),
     workoutRoutines: normalizeRoutines(r.workoutRoutines),
     meditations: normalizeMeditations(r.meditations),
+    fixedBlocks: normalizeFixedBlocks(r.fixedBlocks),
     ...(typeof r.lastPetReview === "string" ? { lastPetReview: r.lastPetReview } : {}),
     ...(typeof r.ownerName === "string" && r.ownerName.trim()
       ? { ownerName: r.ownerName.trim().slice(0, 30) }

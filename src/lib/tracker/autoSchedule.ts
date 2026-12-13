@@ -1,5 +1,6 @@
 // Pure auto-scheduling rules for the Timeline view (no browser APIs → testable).
 import type { AppData, Task } from "./model";
+import { fixedBlocksFor } from "./fixedBlocks";
 
 export const DAY_START_MIN = 6 * 60; // timeline starts at 06:00
 export const DAY_END_MAX = 23 * 60 + 59;
@@ -9,6 +10,7 @@ export interface Block {
   end: number;
   label: string;
   taskId?: string;
+  fixed?: boolean; // khung giờ cố định (ăn, tắm…)
 }
 
 export interface Placement {
@@ -22,7 +24,11 @@ export interface AutoScheduleOptions {
   until: number; // everything must end by this
   breakMin: number; // gap kept after each block
   step?: number; // round starts up to this many minutes (default 5)
+  /** Giữ nguyên thứ tự `tasks` truyền vào (người dùng tự sắp) thay vì sắp theo ưu tiên. */
+  keepOrder?: boolean;
 }
+
+export type OrderMode = "priority" | "short" | "long" | "manual";
 
 export interface AutoScheduleResult {
   placed: Placement[];
@@ -70,7 +76,7 @@ export function schedulableTasks(tasks: Task[], today: string, reshuffleAuto: bo
 
 /** Everything already occupying today's timeline: school, personal schedule, timed tasks. */
 export function busyBlocks(
-  data: Pick<AppData, "timetable" | "personal" | "tasks">,
+  data: Pick<AppData, "timetable" | "personal" | "tasks" | "fixedBlocks">,
   today: string,
   dayIndex: number,
   excludeTaskIds: ReadonlySet<string> = new Set(),
@@ -89,6 +95,12 @@ export function busyBlocks(
   };
   addSlots(data.timetable.days[dayIndex]?.slots, "🏫");
   addSlots(data.personal.days[dayIndex]?.slots, "📅");
+  for (const f of fixedBlocksFor(data.fixedBlocks, dayIndex, today)) {
+    const a = parseHM(f.start);
+    const b = parseHM(f.end);
+    if (a === null || b === null || b <= a) continue;
+    blocks.push({ start: a, end: b, label: `${f.emoji} ${f.title}`, fixed: true });
+  }
   for (const t of data.tasks) {
     if (t.date !== today || t.completed || excludeTaskIds.has(t.id)) continue;
     const w = taskWindow(t);
@@ -115,6 +127,18 @@ export function scheduleOrder(tasks: Task[]): Task[] {
     .map((x) => x.t);
 }
 
+/** Thứ tự xếp theo chế độ người dùng chọn; "manual" giữ nguyên thứ tự truyền vào. */
+export function orderBy(tasks: Task[], mode: OrderMode): Task[] {
+  if (mode === "manual") return [...tasks];
+  if (mode === "priority") return scheduleOrder(tasks);
+  const base = scheduleOrder(tasks); // hòa thì vẫn theo ưu tiên
+  const rank = new Map(base.map((t, i) => [t.id, i]));
+  const dir = mode === "short" ? 1 : -1;
+  return [...base].sort(
+    (a, b) => dir * (a.minutes - b.minutes) || (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0),
+  );
+}
+
 /** Greedy first-fit: each task goes into the earliest free gap that holds it. */
 export function autoSchedule(
   tasks: Task[],
@@ -132,7 +156,7 @@ export function autoSchedule(
   const from = Math.max(DAY_START_MIN, opts.from);
   const until = Math.min(DAY_END_MAX, opts.until);
 
-  for (const t of scheduleOrder(tasks)) {
+  for (const t of opts.keepOrder ? tasks : scheduleOrder(tasks)) {
     const dur = Math.max(5, Math.round(t.minutes));
     let start = roundUp(from);
     let found: number | null = null;
@@ -194,6 +218,13 @@ export function clearWindow<T extends Task>(t: T): T {
   delete next.remindAt;
   delete next.autoScheduled;
   return next as T;
+}
+
+/** Giờ bắt đầu khi thả vào hàng `hour` ở vị trí `frac` (0–1) của hàng, làm tròn theo `snap` phút. */
+export function dropMinute(hour: number, frac: number, snap = 15): number {
+  const f = Math.max(0, Math.min(0.999, frac));
+  const m = Math.floor((f * 60) / snap) * snap;
+  return Math.max(0, Math.min(DAY_END_MAX, hour * 60 + m));
 }
 
 /** First block (other than the task itself) that overlaps the window, for warnings. */
