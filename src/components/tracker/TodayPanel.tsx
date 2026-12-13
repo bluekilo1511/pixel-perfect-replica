@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
 import { MorningBriefingCard } from "./MorningBriefingCard";
+import { WeeklyGoalCard } from "./WeeklyGoalCard";
 import { DailyChallengeCard, DailyQuestsCard, RaidBossCard } from "./QuestRaid";
 import {
   STUDY_MODES,
@@ -1393,23 +1394,89 @@ export function TodayPanel() {
         ))}
       </div>
 
-      <section className="glass space-y-3 p-5">
-        <h2 className="text-lg font-semibold">⚡ Ghi nhanh</h2>
-        <p className="text-xs text-muted-foreground">
-          Việc mới tự vào đúng chỗ: có môn / 📚 học → Học tập, còn lại → Việc vặt. Ctrl+Q để thêm từ
-          bất kỳ đâu.
-        </p>
-        <TemplatesCard />
-        <ScratchCard />
-      </section>
+      <WeekGoalsPanel />
+
+      <WaterCard />
 
       {!gamifyHidden(mode) && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DailyQuestsCard />
-          <DailyChallengeCard />
-          <RaidBossCard />
+        <div className="grid gap-4 xl:grid-cols-3">
+          <section className="space-y-3 xl:col-span-2">
+            <h2 className="text-sm font-semibold text-muted-foreground">
+              🎯 Nhiệm vụ & thử thách hôm nay
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <DailyQuestsCard />
+              <DailyChallengeCard />
+            </div>
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-muted-foreground">⚔️ Boss tuần</h2>
+            <RaidBossCard />
+          </section>
         </div>
       )}
     </div>
+  );
+}
+
+/** Mẫu nhiệm vụ học + mảnh ghi chú trong phiên — đặt ở Học tập › Nhiệm vụ (chỗ thêm việc học). */
+export function QuickTemplatesCard() {
+  const { data } = useTracker();
+  if (!data.templates.length && !data.scratch.length) return null;
+  return (
+    <section className="glass space-y-1 p-4">
+      <h3 className="text-sm font-semibold">⭐ Mẫu nhiệm vụ & ghi chú nhanh</h3>
+      <p className="text-xs text-muted-foreground">
+        Bấm + để thêm ngay việc học vào hôm nay. Lưu mẫu mới bằng nút ⭐ khi tạo việc.
+      </p>
+      <TemplatesCard />
+      <ScratchCard />
+    </section>
+  );
+}
+
+/** Gộp 2 loại mục tiêu tuần (phút focus + mục tiêu ghim) về một chỗ ở Tổng quan. */
+function WeekGoalsPanel() {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold text-muted-foreground">🎯 Mục tiêu tuần</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <WeeklyGoalCard />
+        <WeekGoalsCard />
+      </div>
+    </section>
+  );
+}
+
+/** Uống nước (chuyển từ cột phải sang Tổng quan). */
+function WaterCard() {
+  const { data, drinkWater } = useTracker();
+  const cups = data.game.water.cups;
+  return (
+    <section className="glass space-y-2 p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">💧 Uống nước hôm nay</h2>
+        <span className="font-mono text-xs font-semibold text-muted-foreground">
+          {cups}/{WATER_GOAL} ly
+        </span>
+      </div>
+      <div className="grid grid-cols-8 gap-1.5">
+        {Array.from({ length: WATER_GOAL }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={drinkWater}
+            title={`Uống ly nước thứ ${i + 1}`}
+            className={`flex h-9 items-center justify-center rounded-lg border text-base transition ${
+              i < cups
+                ? "border-blue-500/40 bg-blue-500/20 text-blue-500 shadow-sm"
+                : "border-border/60 bg-muted/20 opacity-40 hover:opacity-100"
+            }`}
+          >
+            💧
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

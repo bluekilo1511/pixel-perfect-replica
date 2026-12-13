@@ -46,31 +46,6 @@ export function CompanionZenHud({ onSelectTask }: Props) {
       ? (timer?.remaining ?? nextTask?.remainingSeconds) || (nextTask ? nextTask.minutes * 60 : 0)
       : nextTask?.remainingSeconds || (nextTask ? nextTask.minutes * 60 : 0);
 
-  // Expedition status
-  const exp = expeditionStatus(data.expedition, focusToday);
-  const canStart = exp.ready && !exp.away && exp.tripsToday < exp.limit;
-
-  // Boss status
-  const raid = raidStatus(data.dailyStats, today, data.raid);
-  const bossPercent = Math.max(0, Math.min(100, Math.round((raid.hpLeft / RAID_HP) * 100)));
-
-  const handleStartExpedition = () => {
-    if (!canStart) {
-      toast.error("Chưa đủ phút tập trung để thám hiểm.");
-      return;
-    }
-    update((d) => {
-      const nextExp = startExpedition(d.expedition, focusToday);
-      if (nextExp === d.expedition) return d;
-      return logPetEvent(
-        { ...d, expedition: nextExp },
-        "expedition",
-        `🧭 ${petTitle(d.petState)} lên đường thám hiểm — hẹn trở lại sau 30 phút!`,
-      );
-    });
-    toast.success("Pet đã lên đường thám hiểm! 🧭");
-  };
-
   const handleFeedPet = () => {
     if (game.catCoins < 10) {
       toast.error("Cần 10 😺 để cho pet ăn. Hãy làm thêm nhiệm vụ!");
@@ -299,106 +274,9 @@ export function CompanionZenHud({ onSelectTask }: Props) {
           )}
         </div>
 
-        {/* Water Tracking Card */}
-        <div className="rounded-2xl border border-border/80 bg-card/40 p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold flex items-center gap-1">
-              <span>💧 Uống nước</span>
-            </span>
-            <span className="text-muted-foreground font-mono font-semibold">
-              {game.water.cups}/{WATER_GOAL} ly
-            </span>
-          </div>
-          <div className="grid grid-cols-8 gap-1">
-            {Array.from({ length: WATER_GOAL }, (_, i) => {
-              const filled = i < game.water.cups;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={drinkWater}
-                  className={`flex h-7 items-center justify-center rounded-lg border text-sm transition ${
-                    filled
-                      ? "border-blue-500/40 bg-blue-500/20 text-blue-500 shadow-sm"
-                      : "border-border/60 bg-muted/20 opacity-40 hover:opacity-100"
-                  }`}
-                  title={`Uống ly nước thứ ${i + 1}`}
-                >
-                  💧
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Expedition & Raid Boss Progress */}
-        <div className="space-y-2.5 pt-1">
-          {/* Expedition */}
-          <div className="rounded-2xl border border-border/80 bg-background/80 p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold flex items-center gap-1">
-                <span>🧭 Thám hiểm</span>
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                {exp.tripsToday}/{exp.limit} chuyến
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-muted-foreground">
-                <span>Tiến độ focus</span>
-                <span>
-                  {exp.haveMinutes}/{exp.targetMinutes}p
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full bg-primary transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, Math.round((exp.haveMinutes / Math.max(1, exp.targetMinutes)) * 100))}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <Button
-              size="sm"
-              variant={canStart ? "default" : "outline"}
-              disabled={!canStart}
-              className="w-full h-7 text-[11px]"
-              onClick={handleStartExpedition}
-            >
-              {canStart
-                ? "🧭 Khởi hành ngay"
-                : exp.away
-                  ? "🧭 Pet đang thám hiểm…"
-                  : exp.usedToday
-                    ? `Đã đi đủ ${exp.limit}/${exp.limit} chuyến hôm nay`
-                    : `Cần thêm ${exp.needMinutes}p focus`}
-            </Button>
-          </div>
-
-          {/* Weekly Boss */}
-          <div className="rounded-2xl border border-border/80 bg-background/80 p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold flex items-center gap-1">
-                <span>⚔️ Boss tuần</span>
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {raid.hpLeft}/{RAID_HP} HP
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full bg-destructive transition-all duration-300"
-                style={{ width: `${bossPercent}%` }}
-              />
-            </div>
-            <p className="text-[10px] text-muted-foreground text-center pt-0.5">
-              Mỗi phút học tập và hoàn thành việc sẽ gây sát thương lên boss.
-            </p>
-          </div>
-        </div>
+        <p className="px-1 text-center text-[10px] text-muted-foreground">
+          💧 Uống nước, 🎯 mục tiêu tuần và ⚔️ boss ở Tổng quan · 🧭 thám hiểm ở Vương quốc › Pet
+        </p>
       </div>
     </aside>
   );

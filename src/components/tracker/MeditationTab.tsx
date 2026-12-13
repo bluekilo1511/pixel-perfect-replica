@@ -296,6 +296,7 @@ export const MeditationTab: React.FC = () => {
     hold2: { label: "Tĩnh lặng nghỉ ngơi...", scale: "scale-90 bg-muted/60 text-muted-foreground" },
   }[breathPhase];
 
+  const [pane, setPane] = useState<"do" | "log">("do");
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Top Banner & Stats Overview */}
@@ -338,348 +339,382 @@ export const MeditationTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 3 Quick Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
-            <Clock className="w-4 h-4 text-indigo-500" />
-            Tổng thời gian tĩnh tâm
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalMinutes}{" "}
-            <span className="text-sm font-normal text-muted-foreground">phút</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
-            <Heart className="w-4 h-4 text-pink-500" />
-            Tổng số phiên thiền
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.totalSessions}{" "}
-            <span className="text-sm font-normal text-muted-foreground">phiên</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            Ngày rèn luyện tâm trí
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.activeDays}{" "}
-            <span className="text-sm font-normal text-muted-foreground">ngày</span>
-          </div>
-        </div>
+      <div className="flex gap-2" role="tablist" aria-label="Chế độ xem">
+        {(
+          [
+            ["do", "🧘 Thiền ngay"],
+            ["log", "📜 Lịch sử & thống kê"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={pane === k}
+            onClick={() => setPane(k)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              pane === k
+                ? "bg-primary text-primary-foreground shadow"
+                : "bg-secondary/60 text-foreground/75 hover:bg-secondary"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Main Breathing & Meditation Space */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Interactive Zen Circle & Timer (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl border border-border/60 bg-card p-6 sm:p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden min-h-[460px]">
-          {/* Technique Picker */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-6 z-10">
-            <button
-              type="button"
-              disabled={isActive || isPaused}
-              onClick={() => setTechnique("box_breathing")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
-                technique === "box_breathing"
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-border bg-background hover:bg-accent text-foreground"
-              }`}
-            >
-              Hộp nhịp thở (Box 4-4-4-4)
-            </button>
-            <button
-              type="button"
-              disabled={isActive || isPaused}
-              onClick={() => setTechnique("breathing_478")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
-                technique === "breathing_478"
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-border bg-background hover:bg-accent text-foreground"
-              }`}
-            >
-              Nhịp 4-7-8 Thư giãn sâu
-            </button>
-            <button
-              type="button"
-              disabled={isActive || isPaused}
-              onClick={() => setTechnique("silent")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
-                technique === "silent"
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-border bg-background hover:bg-accent text-foreground"
-              }`}
-            >
-              Thiền tự do tĩnh lặng
-            </button>
-          </div>
-
-          {/* Animated Breathing Circle */}
-          <div className="my-8 relative flex items-center justify-center">
-            {/* Outer Soft Pulse Glow */}
-            <div
-              className={`w-64 h-64 rounded-full border-2 border-primary/30 flex items-center justify-center transition-all duration-1000 ease-in-out ${
-                isActive ? breathGuide.scale : "scale-100 bg-primary/5"
-              }`}
-            >
-              <div className="w-48 h-48 rounded-full border border-primary/40 bg-background/90 backdrop-blur-md flex flex-col items-center justify-center p-4 shadow-inner">
-                <span className="text-4xl font-black font-mono tracking-wider text-foreground">
-                  {formatTimer(secondsRemaining)}
-                </span>
-                <span className="text-xs font-semibold mt-2 px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
-                  {isActive
-                    ? technique === "silent"
-                      ? "Tĩnh lặng an trú"
-                      : breathGuide.label
-                    : `${selectedMinutes} phút`}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-3 z-10 mt-2">
-            {!isActive ? (
-              <>
+      {pane === "do" && (
+        <>
+          {/* Main Breathing & Meditation Space */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Interactive Zen Circle & Timer (7 cols) */}
+            <div className="lg:col-span-7 rounded-2xl border border-border/60 bg-card p-6 sm:p-8 flex flex-col items-center justify-center text-center shadow-sm relative overflow-hidden min-h-[460px]">
+              {/* Technique Picker */}
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-6 z-10">
                 <button
                   type="button"
-                  onClick={handleStartSession}
-                  disabled={showReflection}
-                  className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                  disabled={isActive || isPaused}
+                  onClick={() => setTechnique("box_breathing")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                    technique === "box_breathing"
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-background hover:bg-accent text-foreground"
+                  }`}
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  {isPaused ? "Tiếp tục" : "Bắt đầu thiền"}
+                  Hộp nhịp thở (Box 4-4-4-4)
                 </button>
-                {isPaused && (
+                <button
+                  type="button"
+                  disabled={isActive || isPaused}
+                  onClick={() => setTechnique("breathing_478")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                    technique === "breathing_478"
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-background hover:bg-accent text-foreground"
+                  }`}
+                >
+                  Nhịp 4-7-8 Thư giãn sâu
+                </button>
+                <button
+                  type="button"
+                  disabled={isActive || isPaused}
+                  onClick={() => setTechnique("silent")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                    technique === "silent"
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-background hover:bg-accent text-foreground"
+                  }`}
+                >
+                  Thiền tự do tĩnh lặng
+                </button>
+              </div>
+
+              {/* Animated Breathing Circle */}
+              <div className="my-8 relative flex items-center justify-center">
+                {/* Outer Soft Pulse Glow */}
+                <div
+                  className={`w-64 h-64 rounded-full border-2 border-primary/30 flex items-center justify-center transition-all duration-1000 ease-in-out ${
+                    isActive ? breathGuide.scale : "scale-100 bg-primary/5"
+                  }`}
+                >
+                  <div className="w-48 h-48 rounded-full border border-primary/40 bg-background/90 backdrop-blur-md flex flex-col items-center justify-center p-4 shadow-inner">
+                    <span className="text-4xl font-black font-mono tracking-wider text-foreground">
+                      {formatTimer(secondsRemaining)}
+                    </span>
+                    <span className="text-xs font-semibold mt-2 px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
+                      {isActive
+                        ? technique === "silent"
+                          ? "Tĩnh lặng an trú"
+                          : breathGuide.label
+                        : `${selectedMinutes} phút`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Controls */}
+              <div className="flex items-center gap-3 z-10 mt-2">
+                {!isActive ? (
                   <>
                     <button
                       type="button"
-                      onClick={handleCompleteSession}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all"
+                      onClick={handleStartSession}
+                      disabled={showReflection}
+                      className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
                     >
-                      Hoàn thành
+                      <Play className="w-4 h-4 fill-current" />
+                      {isPaused ? "Tiếp tục" : "Bắt đầu thiền"}
+                    </button>
+                    {isPaused && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleCompleteSession}
+                          className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all"
+                        >
+                          Hoàn thành
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelSession}
+                          className="px-3 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive transition-all"
+                        >
+                          Hủy phiên
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePauseSession}
+                      className="px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-semibold text-sm hover:bg-secondary/80 transition-all"
+                    >
+                      Tạm dừng
                     </button>
                     <button
                       type="button"
-                      onClick={handleCancelSession}
-                      className="px-3 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive transition-all"
+                      onClick={handleCompleteSession}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow-md transition-all flex items-center gap-2"
                     >
-                      Hủy phiên
+                      <Square className="w-4 h-4 fill-current" />
+                      Hoàn thành sớm
                     </button>
                   </>
                 )}
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={handlePauseSession}
-                  className="px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-semibold text-sm hover:bg-secondary/80 transition-all"
-                >
-                  Tạm dừng
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCompleteSession}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow-md transition-all flex items-center gap-2"
-                >
-                  <Square className="w-4 h-4 fill-current" />
-                  Hoàn thành sớm
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Duration Preset & Mindful Reflection Form (5 cols) */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Presets Card */}
-          <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
-              <Clock className="w-4 h-4 text-primary" />
-              Chọn thời lượng thiền
-            </h3>
-            <div className="space-y-2">
-              {MEDITATION_PRESETS.map((p) => (
-                <button
-                  key={p.minutes}
-                  type="button"
-                  disabled={isActive || isPaused}
-                  onClick={() => {
-                    setSelectedMinutes(p.minutes);
-                    setSecondsRemaining(p.minutes * 60);
-                  }}
-                  className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all border flex items-center justify-between ${
-                    selectedMinutes === p.minutes
-                      ? "border-primary bg-primary/10 text-primary shadow-xs"
-                      : "border-border/60 bg-background hover:bg-accent text-foreground"
-                  }`}
-                >
-                  <span>{p.label}</span>
-                  {selectedMinutes === p.minutes && (
-                    <CheckCircle2 className="w-4 h-4 text-primary" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Prompt/Reflection Card */}
-          {showReflection ? (
-            <form
-              onSubmit={handleSaveReflection}
-              className="rounded-2xl border-2 border-primary/40 bg-card p-5 shadow-lg space-y-4 animate-in fade-in zoom-in-95 duration-200"
-            >
-              <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                <Sparkles className="w-4 h-4" />
-                Ghi nhận cảm nhận sau thiền ({lastFinishedMin} phút)
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground">
-                  Tâm trạng hiện tại của bạn:
-                </label>
-                <div className="grid grid-cols-4 gap-1.5 text-center">
-                  {[
-                    { id: 1, label: "Thảnh thơi", emoji: "🍃" },
-                    { id: 2, label: "Nhẹ nhõm", emoji: "☁️" },
-                    { id: 3, label: "Bình yên", emoji: "✨" },
-                    { id: 4, label: "Tập trung", emoji: "🎯" },
-                  ].map((m) => (
+            {/* Right Column: Duration Preset & Mindful Reflection Form (5 cols) */}
+            <div className="lg:col-span-5 space-y-5">
+              {/* Presets Card */}
+              <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-3">
+                <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                  <Clock className="w-4 h-4 text-primary" />
+                  Chọn thời lượng thiền
+                </h3>
+                <div className="space-y-2">
+                  {MEDITATION_PRESETS.map((p) => (
                     <button
-                      key={m.id}
+                      key={p.minutes}
                       type="button"
-                      onClick={() => setSelectedMood(m.id)}
-                      className={`p-2 rounded-xl border text-xs font-medium transition-all ${
-                        selectedMood === m.id
-                          ? "border-primary bg-primary/10 text-primary font-bold"
-                          : "border-border bg-background hover:bg-accent text-foreground"
+                      disabled={isActive || isPaused}
+                      onClick={() => {
+                        setSelectedMinutes(p.minutes);
+                        setSecondsRemaining(p.minutes * 60);
+                      }}
+                      className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all border flex items-center justify-between ${
+                        selectedMinutes === p.minutes
+                          ? "border-primary bg-primary/10 text-primary shadow-xs"
+                          : "border-border/60 bg-background hover:bg-accent text-foreground"
                       }`}
                     >
-                      <div className="text-lg">{m.emoji}</div>
-                      <div className="text-[10px] mt-1">{m.label}</div>
+                      <span>{p.label}</span>
+                      {selectedMinutes === p.minutes && (
+                        <CheckCircle2 className="w-4 h-4 text-primary" />
+                      )}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">
-                  Nhật ký tĩnh tâm (tùy chọn):
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Một suy nghĩ tích cực, cảm giác cơ thể hoặc bài học nhẹ nhàng vừa nhận ra..."
-                  value={reflectionText}
-                  onChange={(e) => setReflectionText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
+              {/* Prompt/Reflection Card */}
+              {showReflection ? (
+                <form
+                  onSubmit={handleSaveReflection}
+                  className="rounded-2xl border-2 border-primary/40 bg-card p-5 shadow-lg space-y-4 animate-in fade-in zoom-in-95 duration-200"
+                >
+                  <div className="flex items-center gap-2 text-primary font-bold text-sm">
+                    <Sparkles className="w-4 h-4" />
+                    Ghi nhận cảm nhận sau thiền ({lastFinishedMin} phút)
+                  </div>
 
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="flex-1 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-90 shadow transition-all"
-                >
-                  Lưu & Nhận Thưởng XP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowReflection(false)}
-                  className="px-3 py-2 rounded-xl border border-border bg-background hover:bg-accent text-xs font-medium text-foreground transition-all"
-                >
-                  Bỏ qua
-                </button>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      Tâm trạng hiện tại của bạn:
+                    </label>
+                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                      {[
+                        { id: 1, label: "Thảnh thơi", emoji: "🍃" },
+                        { id: 2, label: "Nhẹ nhõm", emoji: "☁️" },
+                        { id: 3, label: "Bình yên", emoji: "✨" },
+                        { id: 4, label: "Tập trung", emoji: "🎯" },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSelectedMood(m.id)}
+                          className={`p-2 rounded-xl border text-xs font-medium transition-all ${
+                            selectedMood === m.id
+                              ? "border-primary bg-primary/10 text-primary font-bold"
+                              : "border-border bg-background hover:bg-accent text-foreground"
+                          }`}
+                        >
+                          <div className="text-lg">{m.emoji}</div>
+                          <div className="text-[10px] mt-1">{m.label}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      Nhật ký tĩnh tâm (tùy chọn):
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Một suy nghĩ tích cực, cảm giác cơ thể hoặc bài học nhẹ nhàng vừa nhận ra..."
+                      value={reflectionText}
+                      onChange={(e) => setReflectionText(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-input bg-background text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-90 shadow transition-all"
+                    >
+                      Lưu & Nhận Thưởng XP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowReflection(false)}
+                      className="px-3 py-2 rounded-xl border border-border bg-background hover:bg-accent text-xs font-medium text-foreground transition-all"
+                    >
+                      Bỏ qua
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-4 flex items-center gap-3.5">
+                  <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">🧘</div>
+                  <div className="text-xs leading-relaxed text-foreground">
+                    <span className="font-bold text-indigo-600 dark:text-indigo-400 block text-sm">
+                      Chánh Niệm Mỗi Ngày
+                    </span>
+                    "Chỉ cần 5 phút tĩnh lặng cũng đủ giúp nhịp tim ổn định và nâng cao khả năng tập
+                    trung cho phiên học tiếp theo!"
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {pane === "log" && (
+        <>
+          {/* 3 Quick Stats Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
+                <Clock className="w-4 h-4 text-indigo-500" />
+                Tổng thời gian tĩnh tâm
               </div>
-            </form>
-          ) : (
-            <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-4 flex items-center gap-3.5">
-              <div className="text-3xl p-2 rounded-xl bg-background shadow-xs">🧘</div>
-              <div className="text-xs leading-relaxed text-foreground">
-                <span className="font-bold text-indigo-600 dark:text-indigo-400 block text-sm">
-                  Chánh Niệm Mỗi Ngày
-                </span>
-                "Chỉ cần 5 phút tĩnh lặng cũng đủ giúp nhịp tim ổn định và nâng cao khả năng tập
-                trung cho phiên học tiếp theo!"
+              <div className="text-2xl font-bold tracking-tight text-foreground">
+                {stats.totalMinutes}{" "}
+                <span className="text-sm font-normal text-muted-foreground">phút</span>
               </div>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* Meditation History */}
-      <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
-            <Heart className="w-5 h-5 text-pink-500" />
-            Nhật ký các phiên tĩnh tâm
-          </h3>
-          <span className="text-xs text-muted-foreground">{meditations.length} phiên đã lưu</span>
-        </div>
-
-        {meditations.length === 0 ? (
-          <div className="text-center py-10 border border-dashed border-border rounded-xl">
-            <Smile className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
-            <p className="text-sm text-muted-foreground font-medium">
-              Chưa có phiên thiền nào được lưu.
-            </p>
-            <p className="text-xs text-muted-foreground/80 mt-1">
-              Hãy chọn 3 hoặc 5 phút và bắt đầu phiên thiền đầu tiên của bạn nhé!
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/60">
-            {meditations.slice(0, 30).map((m) => (
-              <div
-                key={m.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-foreground">
-                      {m.minutes} phút tĩnh tâm
-                    </span>
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
-                      {m.technique}
-                    </span>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                      +{m.xpEarned} XP
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
-                    <span>{m.date}</span>
-                    {m.mood && (
-                      <span>
-                        • Tâm trạng:{" "}
-                        {["Thảnh thơi", "Nhẹ nhõm", "Bình yên", "Tập trung"][m.mood - 1] ??
-                          "Tích cực"}
-                      </span>
-                    )}
-                    {m.reflection && (
-                      <span className="italic text-foreground/80">"{m.reflection}"</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMeditation(m.id)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                    title="Xóa phiên thiền này"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+            <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
+                <Heart className="w-4 h-4 text-pink-500" />
+                Tổng số phiên thiền
               </div>
-            ))}
+              <div className="text-2xl font-bold tracking-tight text-foreground">
+                {stats.totalSessions}{" "}
+                <span className="text-sm font-normal text-muted-foreground">phiên</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                Ngày rèn luyện tâm trí
+              </div>
+              <div className="text-2xl font-bold tracking-tight text-foreground">
+                {stats.activeDays}{" "}
+                <span className="text-sm font-normal text-muted-foreground">ngày</span>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
+
+          {/* Meditation History */}
+          <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
+                <Heart className="w-5 h-5 text-pink-500" />
+                Nhật ký các phiên tĩnh tâm
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {meditations.length} phiên đã lưu
+              </span>
+            </div>
+
+            {meditations.length === 0 ? (
+              <div className="text-center py-10 border border-dashed border-border rounded-xl">
+                <Smile className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground font-medium">
+                  Chưa có phiên thiền nào được lưu.
+                </p>
+                <p className="text-xs text-muted-foreground/80 mt-1">
+                  Hãy chọn 3 hoặc 5 phút và bắt đầu phiên thiền đầu tiên của bạn nhé!
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/60">
+                {meditations.slice(0, 30).map((m) => (
+                  <div
+                    key={m.id}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-accent/30 px-2 rounded-lg transition-colors"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-foreground">
+                          {m.minutes} phút tĩnh tâm
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground">
+                          {m.technique}
+                        </span>
+                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                          +{m.xpEarned} XP
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+                        <span>{m.date}</span>
+                        {m.mood && (
+                          <span>
+                            • Tâm trạng:{" "}
+                            {["Thảnh thơi", "Nhẹ nhõm", "Bình yên", "Tập trung"][m.mood - 1] ??
+                              "Tích cực"}
+                          </span>
+                        )}
+                        {m.reflection && (
+                          <span className="italic text-foreground/80">"{m.reflection}"</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMeditation(m.id)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        title="Xóa phiên thiền này"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 };

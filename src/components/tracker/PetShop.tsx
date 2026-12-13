@@ -33,8 +33,6 @@ import {
 } from "@/lib/tracker/extras";
 import { dateStr } from "@/lib/tracker/model";
 import { MarketCard } from "./MarketCard";
-import { AlchemyForge } from "./AlchemyForge";
-import { VoidMarket } from "./VoidMarket";
 import { ConvenienceCard } from "./ConvenienceCard";
 import { celebrate } from "@/lib/tracker/effects";
 import { logPetEvent } from "@/lib/tracker/petLog";
@@ -165,10 +163,6 @@ export function PetShop() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-2" data-pet-interactions>
-      <div className="lg:col-span-2 space-y-5">
-        <AlchemyForge />
-        <VoidMarket />
-      </div>
       <section className="glass p-5">
         <h2 className="mb-1 text-lg font-semibold">🛒 Cửa hàng 😺</h2>
         <p className="mb-4 text-sm text-muted-foreground">

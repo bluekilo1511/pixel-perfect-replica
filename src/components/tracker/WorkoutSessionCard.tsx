@@ -190,19 +190,41 @@ export const WorkoutSessionCard: React.FC<{
     toast.success(`Đã nạp giáo án "${r.name}" (${r.exercises.length} bài)`);
   };
 
-  const saveRoutine = (asNew: boolean) => {
+  /**
+   * Lưu giáo án.
+   * - mode "update": ghi lại đúng giáo án đang nạp (chỉ hiện khi có giáo án đang nạp).
+   * - mode "new": luôn hỏi tên. Trùng tên giáo án khác → hỏi ghi đè; khác tên → tạo giáo án MỚI,
+   *   không bao giờ âm thầm đè lên giáo án đang nạp.
+   */
+  const saveRoutine = (mode: "update" | "new") => {
     if (!items.length) {
       toast.error("Chuỗi đang trống, thêm vài bài trước đã nhé!");
       return;
     }
+    const loaded = draft.routineId ? routines.find((r) => r.id === draft.routineId) : undefined;
     let name = draft.name.trim();
-    if (!name || asNew) {
-      const typed = window.prompt("Đặt tên cho giáo án (VD: Ngày tay, Cardio sáng…)", name || "");
+    let id: string;
+    let updating = false;
+    if (mode === "update" && loaded) {
+      id = loaded.id;
+      name = name || loaded.name;
+      updating = true;
+    } else {
+      const typed = window.prompt(
+        "Đặt tên cho giáo án mới (VD: Ngày tay, Cardio sáng…)",
+        loaded ? "" : name,
+      );
       if (!typed?.trim()) return;
-      name = typed.trim();
+      name = typed.trim().slice(0, 60);
+      const same = routines.find((r) => r.name.trim().toLowerCase() === name.toLowerCase());
+      if (same) {
+        if (!window.confirm(`Đã có giáo án "${same.name}". Ghi đè lên nó?`)) return;
+        id = same.id;
+        updating = true;
+      } else {
+        id = uid("rtn");
+      }
     }
-    const updating = !asNew && !!draft.routineId && routines.some((r) => r.id === draft.routineId);
-    const id = updating ? draft.routineId! : uid("rtn");
     const exercises = items.map(({ title, category, minutes, sets, reps, weightKg }) => ({
       title,
       category,
@@ -213,7 +235,7 @@ export const WorkoutSessionCard: React.FC<{
     }));
     update((d) => saveWorkoutRoutine(d, name, exercises, id));
     setDraft((d) => ({ ...d, name, routineId: id }));
-    toast.success(updating ? `Đã cập nhật giáo án "${name}"` : `Đã lưu giáo án "${name}"`);
+    toast.success(updating ? `Đã cập nhật giáo án "${name}"` : `Đã lưu giáo án mới "${name}"`);
   };
 
   const removeRoutine = (id: string, name: string) => {
@@ -609,21 +631,33 @@ export const WorkoutSessionCard: React.FC<{
               >
                 <CheckCircle2 className="w-4 h-4" /> Ghi nhận cả buổi
               </button>
+              {draft.routineId && routines.some((r) => r.id === draft.routineId) && (
+                <button
+                  type="button"
+                  onClick={() => saveRoutine("update")}
+                  className="px-3 py-2 rounded-xl border border-border text-sm font-semibold text-foreground flex items-center gap-1.5 hover:bg-accent"
+                  title="Ghi lại thay đổi vào giáo án đang nạp"
+                >
+                  <Save className="w-4 h-4" /> Cập nhật "
+                  {routines.find((r) => r.id === draft.routineId)?.name}"
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => saveRoutine(false)}
+                onClick={() => saveRoutine("new")}
                 className="px-3 py-2 rounded-xl border border-border text-sm font-semibold text-foreground flex items-center gap-1.5 hover:bg-accent"
+                title="Lưu chuỗi này thành một giáo án mới (không đè giáo án cũ)"
               >
-                <Save className="w-4 h-4" />{" "}
-                {draft.routineId ? "Cập nhật giáo án" : "Lưu thành giáo án"}
+                <Save className="w-4 h-4" /> Lưu thành giáo án mới
               </button>
               {draft.routineId && (
                 <button
                   type="button"
-                  onClick={() => saveRoutine(true)}
+                  onClick={() => setDraft((d) => ({ ...d, routineId: undefined, name: "" }))}
                   className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground"
+                  title="Giữ các bài nhưng tách khỏi giáo án đang nạp"
                 >
-                  Lưu bản mới
+                  Tách khỏi giáo án
                 </button>
               )}
               <button

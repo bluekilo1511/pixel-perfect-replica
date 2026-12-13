@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTracker } from "@/lib/tracker/store";
-import { ZODIAC_LIST, zodiacForBirthday } from "@/lib/tracker/zodiac";
-import { DateInputVN } from "./DateInputVN";
 import type { AdminBoostKind } from "@/lib/tracker/model";
 import { POMODORO_PRESETS, type AppSettings, type ThemeMode } from "@/lib/tracker/model";
 import { openFile } from "@/lib/tracker/storage";
@@ -20,7 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AmbientControl } from "./AmbientControl";
-import { AstralObservatory } from "./AstralObservatory";
 import { DataVault } from "./DataVault";
 import { TimeCapsuleButton } from "./TimeCapsule";
 import { OriginButton } from "./OriginOverlay";
@@ -48,7 +45,7 @@ function Row({
   );
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ section = "general" }: { section?: "general" | "data" } = {}) {
   const { data, update, download, restore, adminBoost } = useTracker();
   const s = data.settings;
   const [name, setName] = useState(data.ownerName ?? "");
@@ -85,16 +82,6 @@ export function SettingsPanel() {
 
   const set = (patch: Partial<AppSettings>) =>
     update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
-
-  // Which constellation is actually active (auto from birthday, or manual pick)?
-  const activeZodiacId = (() => {
-    if (s.navZodiacAuto && s.birthday) {
-      const [, m, d] = s.birthday.split("-");
-      const z = zodiacForBirthday(Number(m), Number(d));
-      if (z) return z.id;
-    }
-    return s.navZodiac;
-  })();
 
   const saveName = () => {
     const clean = name.trim().slice(0, 30);
@@ -147,376 +134,345 @@ export function SettingsPanel() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <div className="lg:col-span-2 space-y-5">
-        <AstralObservatory />
-        <DataVault />
-      </div>
-      <section className="glass p-5">
-        <h2 className="mb-1 text-lg font-semibold">⚙️ Cài đặt</h2>
-        <p className="mb-4 text-xs text-muted-foreground">
-          ⌨️ Phím tắt: <b>Space</b> tạm dừng/tiếp tục phiên học · <b>N</b> thêm nhiệm vụ ·{" "}
-          <b>1–7</b> chuyển tab
-        </p>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Mọi thứ đang chạy, lưu thẳng vào file của bạn.
-        </p>
-        <div className="divide-y divide-border">
-          <Row label="Tên hiển thị" hint="Tối đa 30 ký tự, hiện ở góc trên">
-            <>
-              <Input
-                className="h-9 w-44"
-                value={name}
-                maxLength={30}
-                placeholder="Tên của bạn"
-                aria-label="Tên hiển thị"
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && saveName()}
-              />
-              <Button size="sm" onClick={saveName}>
-                Lưu
-              </Button>
-            </>
-          </Row>
-          <Row label="Giao diện" hint="Tự động = sáng ban ngày, tối về đêm">
-            <Select value={s.themeMode} onValueChange={(v) => set({ themeMode: v as ThemeMode })}>
-              <SelectTrigger className="h-9 w-[130px]" aria-label="Giao diện sáng/tối">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">🌗 Tự động</SelectItem>
-                <SelectItem value="light">☀️ Sáng</SelectItem>
-                <SelectItem value="dark">🌙 Tối</SelectItem>
-              </SelectContent>
-            </Select>
-          </Row>
-          <Row label="Âm thanh nền" hint="Mưa hoặc sóng biển khi học">
-            <AmbientControl />
-          </Row>
-          <Row
-            label="Thông báo"
-            hint={
-              notifPermission === "granted"
-                ? "Đã bật — nhắc trước tiết học và nghỉ giải lao"
-                : notifPermission === "denied"
-                  ? "Bị chặn — mở lại trong cài đặt trình duyệt"
-                  : "Nhắc trước tiết học 5 phút"
-            }
-          >
-            {notifPermission === "granted" ? (
-              <span className="text-xs text-success">✓ Đã bật</span>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={notifPermission === "denied" || notifPermission === null}
-                onClick={async () => {
-                  try {
-                    const p = await Notification.requestPermission();
-                    setNotifPermission(p);
-                    if (p === "granted") toast.success("Đã bật thông báo");
-                    else if (p === "denied")
-                      toast.error("Thông báo đã bị chặn. Hãy mở lại trong cài đặt trình duyệt.");
-                  } catch {
-                    toast.error("Không bật được thông báo");
-                  }
-                }}
-              >
-                🔔 Bật thông báo
-              </Button>
-            )}
-          </Row>
+      {section === "data" && (
+        <div className="lg:col-span-2 space-y-5">
+          <DataVault />
         </div>
-      </section>
+      )}
+      {section === "general" && (
+        <>
+          <section className="glass p-5">
+            <h2 className="mb-1 text-lg font-semibold">⚙️ Cài đặt</h2>
+            <p className="mb-4 text-xs text-muted-foreground">
+              ⌨️ Phím tắt: <b>Space</b> tạm dừng/tiếp tục phiên học · <b>N</b> thêm nhiệm vụ ·{" "}
+              <b>1–7</b> chuyển tab
+            </p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Mọi thứ đang chạy, lưu thẳng vào file của bạn.
+            </p>
+            <div className="divide-y divide-border">
+              <Row label="Tên hiển thị" hint="Tối đa 30 ký tự, hiện ở góc trên">
+                <>
+                  <Input
+                    className="h-9 w-44"
+                    value={name}
+                    maxLength={30}
+                    placeholder="Tên của bạn"
+                    aria-label="Tên hiển thị"
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && saveName()}
+                  />
+                  <Button size="sm" onClick={saveName}>
+                    Lưu
+                  </Button>
+                </>
+              </Row>
+              <Row label="Giao diện" hint="Tự động = sáng ban ngày, tối về đêm">
+                <Select
+                  value={s.themeMode}
+                  onValueChange={(v) => set({ themeMode: v as ThemeMode })}
+                >
+                  <SelectTrigger className="h-9 w-[130px]" aria-label="Giao diện sáng/tối">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">🌗 Tự động</SelectItem>
+                    <SelectItem value="light">☀️ Sáng</SelectItem>
+                    <SelectItem value="dark">🌙 Tối</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Row>
+              <Row label="Âm thanh nền" hint="Mưa hoặc sóng biển khi học">
+                <AmbientControl />
+              </Row>
+              <Row
+                label="Thông báo"
+                hint={
+                  notifPermission === "granted"
+                    ? "Đã bật — nhắc trước tiết học và nghỉ giải lao"
+                    : notifPermission === "denied"
+                      ? "Bị chặn — mở lại trong cài đặt trình duyệt"
+                      : "Nhắc trước tiết học 5 phút"
+                }
+              >
+                {notifPermission === "granted" ? (
+                  <span className="text-xs text-success">✓ Đã bật</span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={notifPermission === "denied" || notifPermission === null}
+                    onClick={async () => {
+                      try {
+                        const p = await Notification.requestPermission();
+                        setNotifPermission(p);
+                        if (p === "granted") toast.success("Đã bật thông báo");
+                        else if (p === "denied")
+                          toast.error(
+                            "Thông báo đã bị chặn. Hãy mở lại trong cài đặt trình duyệt.",
+                          );
+                      } catch {
+                        toast.error("Không bật được thông báo");
+                      }
+                    }}
+                  >
+                    🔔 Bật thông báo
+                  </Button>
+                )}
+              </Row>
+            </div>
+          </section>
 
-      <section className="glass p-5">
-        <h2 className="mb-1 text-lg font-semibold">⏱️ Tập trung</h2>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Độ dài mặc định và các preset của riêng bạn.
-        </p>
-        <div className="divide-y divide-border">
-          <Row label="Phút mặc định" hint="Áp dụng cho nhiệm vụ học mới">
-            <Input
-              type="number"
-              min={1}
-              max={180}
-              className="h-9 w-20"
-              value={s.pomodoroMinutes}
-              aria-label="Phút học mặc định"
-              onChange={(e) =>
-                set({
-                  pomodoroMinutes: Math.min(180, Math.max(1, Math.round(+e.target.value || 1))),
-                })
-              }
-            />
-          </Row>
-          <Row label="Preset riêng" hint="Tối đa 4, ngoài 15/25/50 mặc định">
-            <>
-              {s.customPresets.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium"
-                  title="Bấm để xoá preset"
-                  aria-label={`Xoá preset ${m} phút`}
-                  onClick={() =>
+          <section className="glass p-5">
+            <h2 className="mb-1 text-lg font-semibold">⏱️ Tập trung</h2>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Độ dài mặc định và các preset của riêng bạn.
+            </p>
+            <div className="divide-y divide-border">
+              <Row label="Phút mặc định" hint="Áp dụng cho nhiệm vụ học mới">
+                <Input
+                  type="number"
+                  min={1}
+                  max={180}
+                  className="h-9 w-20"
+                  value={s.pomodoroMinutes}
+                  aria-label="Phút học mặc định"
+                  onChange={(e) =>
                     set({
-                      customPresets: s.customPresets.filter((x) => x !== m),
+                      pomodoroMinutes: Math.min(180, Math.max(1, Math.round(+e.target.value || 1))),
                     })
                   }
+                />
+              </Row>
+              <Row label="Preset riêng" hint="Tối đa 4, ngoài 15/25/50 mặc định">
+                <>
+                  {s.customPresets.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium"
+                      title="Bấm để xoá preset"
+                      aria-label={`Xoá preset ${m} phút`}
+                      onClick={() =>
+                        set({
+                          customPresets: s.customPresets.filter((x) => x !== m),
+                        })
+                      }
+                    >
+                      {m}p ✕
+                    </button>
+                  ))}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={180}
+                    className="h-9 w-16"
+                    value={preset}
+                    placeholder="45"
+                    aria-label="Số phút preset mới"
+                    onChange={(e) => setPreset(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addPreset()}
+                  />
+                  <Button size="sm" variant="outline" onClick={addPreset}>
+                    + Thêm
+                  </Button>
+                </>
+              </Row>
+              <Row
+                label="Hiệu ứng âm thanh"
+                hint="Tiếng ting khi phiên học xong, nhạc khai mở chòm sao"
+              >
+                <Switch
+                  checked={s.fxSound}
+                  aria-label="Hiệu ứng âm thanh"
+                  onCheckedChange={(v) => set({ fxSound: v })}
+                />
+              </Row>
+              <Row label="Kiểu chuông" hint="Âm báo khi hết phiên học">
+                <select
+                  className="h-8 rounded-md border border-input bg-popover px-2 text-sm"
+                  value={s.chime}
+                  onChange={(e) => set({ chime: e.target.value as typeof s.chime })}
+                  aria-label="Kiểu chuông"
                 >
-                  {m}p ✕
-                </button>
-              ))}
-              <Input
-                type="number"
-                min={1}
-                max={180}
-                className="h-9 w-16"
-                value={preset}
-                placeholder="45"
-                aria-label="Số phút preset mới"
-                onChange={(e) => setPreset(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addPreset()}
-              />
-              <Button size="sm" variant="outline" onClick={addPreset}>
-                + Thêm
-              </Button>
-            </>
-          </Row>
-          <Row
-            label="Hiệu ứng âm thanh"
-            hint="Tiếng ting khi phiên học xong, nhạc khai mở chòm sao"
-          >
-            <Switch
-              checked={s.fxSound}
-              aria-label="Hiệu ứng âm thanh"
-              onCheckedChange={(v) => set({ fxSound: v })}
-            />
-          </Row>
-          <Row label="Kiểu chuông" hint="Âm báo khi hết phiên học">
-            <select
-              className="h-8 rounded-md border border-input bg-popover px-2 text-sm"
-              value={s.chime}
-              onChange={(e) => set({ chime: e.target.value as typeof s.chime })}
-              aria-label="Kiểu chuông"
-            >
-              <option value="soft">🔔 Chuông nhẹ</option>
-              <option value="bowl">🪘 Bát Tây Tạng</option>
-              <option value="retro">🎮 8-bit retro</option>
-              <option value="birds">🐦 Chim hót</option>
-            </select>
-          </Row>
-          <Row
-            label="Âm lượng hiệu ứng"
-            hint="Chuông & âm báo khi hết phiên — 50% bằng âm cũ, kéo lên để to hơn"
-          >
-            <span className="w-10 text-right text-xs text-muted-foreground">{s.fxVolume}%</span>
-            <Slider
-              className="w-36"
-              min={0}
-              max={100}
-              step={5}
-              value={[s.fxVolume]}
-              aria-label="Âm lượng hiệu ứng"
-              onValueChange={(v) => set({ fxVolume: v[0] ?? s.fxVolume })}
-            />
-            <Button size="sm" variant="outline" onClick={() => ting(true)}>
-              ▶ Thử
-            </Button>
-          </Row>
-          <Row
-            label="Chuông của tôi"
-            hint={
-              s.customChime
-                ? "Đang dùng file âm của bạn cho chuông hết phiên"
-                : "Nạp file mp3/wav/ogg (≤ 5 MB) làm chuông hết phiên"
-            }
-          >
-            <input
-              ref={chimeInput}
-              type="file"
-              accept="audio/*"
-              className="hidden"
-              onChange={(e) => {
-                void onChimeFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <Button size="sm" variant="outline" onClick={() => chimeInput.current?.click()}>
-              📁 Chọn file
-            </Button>
-            {s.customChime && (
+                  <option value="soft">🔔 Chuông nhẹ</option>
+                  <option value="bowl">🪘 Bát Tây Tạng</option>
+                  <option value="retro">🎮 8-bit retro</option>
+                  <option value="birds">🐦 Chim hót</option>
+                </select>
+              </Row>
+              <Row
+                label="Âm lượng hiệu ứng"
+                hint="Chuông & âm báo khi hết phiên — 50% bằng âm cũ, kéo lên để to hơn"
+              >
+                <span className="w-10 text-right text-xs text-muted-foreground">{s.fxVolume}%</span>
+                <Slider
+                  className="w-36"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={[s.fxVolume]}
+                  aria-label="Âm lượng hiệu ứng"
+                  onValueChange={(v) => set({ fxVolume: v[0] ?? s.fxVolume })}
+                />
+                <Button size="sm" variant="outline" onClick={() => ting(true)}>
+                  ▶ Thử
+                </Button>
+              </Row>
+              <Row
+                label="Chuông của tôi"
+                hint={
+                  s.customChime
+                    ? "Đang dùng file âm của bạn cho chuông hết phiên"
+                    : "Nạp file mp3/wav/ogg (≤ 5 MB) làm chuông hết phiên"
+                }
+              >
+                <input
+                  ref={chimeInput}
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    void onChimeFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <Button size="sm" variant="outline" onClick={() => chimeInput.current?.click()}>
+                  📁 Chọn file
+                </Button>
+                {s.customChime && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void clearCustomChime();
+                      set({ customChime: false });
+                      toast.success("Đã quay lại chuông mặc định");
+                    }}
+                  >
+                    🗑 Xoá
+                  </Button>
+                )}
+              </Row>
+              <Row
+                label="Chế độ tiết kiệm pin"
+                hint="Hạ độ nét phòng 3D, tắt bóng đổ & lấp lánh — máy yếu chạy mượt hơn hẳn"
+              >
+                <Switch
+                  checked={s.batterySaver}
+                  aria-label="Chế độ tiết kiệm pin"
+                  onCheckedChange={(v) => set({ batterySaver: v })}
+                />
+              </Row>
+              <Row label="Nghỉ tự động" hint="Tự bắt đầu nghỉ sau mỗi phiên học">
+                <Switch
+                  checked={s.autoBreak}
+                  aria-label="Nghỉ tự động"
+                  onCheckedChange={(v) => set({ autoBreak: v })}
+                />
+              </Row>
+              <Row label="Phút nghỉ" hint="0 = không nghỉ">
+                <Input
+                  type="number"
+                  min={0}
+                  max={30}
+                  className="h-9 w-20"
+                  value={s.breakMinutes}
+                  aria-label="Phút nghỉ"
+                  onChange={(e) =>
+                    set({
+                      breakMinutes: Math.min(30, Math.max(0, Math.round(+e.target.value || 0))),
+                    })
+                  }
+                />
+              </Row>
+            </div>
+          </section>
+
+          {s.admin && (
+            <section className="glass p-5 lg:col-span-2">
+              <h2 className="mb-1 text-lg font-semibold">🧪 Chế độ test (Admin)</h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Đang chạy dữ liệu thử trong bộ nhớ. Nút tăng tài nguyên cộng thẳng vào số liệu,
+                không ghi lịch sử; tải backup bị khóa khi chế độ này bật.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["xp", "+100 XP"],
+                    ["catCoins", "+100 Coin"],
+                    ["lizardGems", "+10 Gem"],
+                    ["spinTickets", "+5 Lượt quay"],
+                    ["streak", "+1 Streak"],
+                    ["petXp", "+50 XP Pet"],
+                  ] as [AdminBoostKind, string][]
+                ).map(([kind, label]) => (
+                  <Button
+                    key={kind}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => adminBoost(kind, boostAmount(kind))}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
               <Button
+                variant="ghost"
                 size="sm"
-                variant="outline"
+                className="mt-3"
                 onClick={() => {
-                  void clearCustomChime();
-                  set({ customChime: false });
-                  toast.success("Đã quay lại chuông mặc định");
+                  set({ admin: false });
                 }}
               >
-                🗑 Xoá
+                Tắt chế độ test
               </Button>
-            )}
-          </Row>
-          <Row
-            label="Chế độ tiết kiệm pin"
-            hint="Hạ độ nét phòng 3D, tắt bóng đổ & lấp lánh — máy yếu chạy mượt hơn hẳn"
-          >
-            <Switch
-              checked={s.batterySaver}
-              aria-label="Chế độ tiết kiệm pin"
-              onCheckedChange={(v) => set({ batterySaver: v })}
-            />
-          </Row>
-          <Row label="Nghỉ tự động" hint="Tự bắt đầu nghỉ sau mỗi phiên học">
-            <Switch
-              checked={s.autoBreak}
-              aria-label="Nghỉ tự động"
-              onCheckedChange={(v) => set({ autoBreak: v })}
-            />
-          </Row>
-          <Row label="Phút nghỉ" hint="0 = không nghỉ">
-            <Input
-              type="number"
-              min={0}
-              max={30}
-              className="h-9 w-20"
-              value={s.breakMinutes}
-              aria-label="Phút nghỉ"
-              onChange={(e) =>
-                set({
-                  breakMinutes: Math.min(30, Math.max(0, Math.round(+e.target.value || 0))),
-                })
-              }
-            />
-          </Row>
-        </div>
-      </section>
-
-      <section className="glass p-5 lg:col-span-2">
-        <h2 className="mb-1 text-lg font-semibold">🌌 Chòm sao điều hướng</h2>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Chọn hình chòm sao treo 7 tab của app — mỗi tab là một ngôi sao trong chòm thật.
-        </p>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
-          <div>
-            <p className="text-sm font-medium">🌟 Chòm theo ngày sinh</p>
-            <p className="text-xs text-muted-foreground">
-              Tự chọn chòm đúng cung của bạn — vẫn đổi tay được bên dưới.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <DateInputVN
-              className="h-9 w-32"
-              value={s.birthday ?? ""}
-              onChange={(iso) => set({ birthday: iso || null })}
-              ariaLabel="Ngày sinh"
-            />
-            <Switch
-              checked={s.navZodiacAuto === true}
-              onCheckedChange={(v) => set({ navZodiacAuto: v })}
-              aria-label="Tự chọn chòm theo ngày sinh"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {ZODIAC_LIST.map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              onClick={() => set({ navZodiac: z.id })}
-              className={`rounded-xl border p-2 text-left text-xs transition-colors ${
-                activeZodiacId === z.id
-                  ? "border-primary bg-primary/10 text-foreground"
-                  : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-              }`}
-            >
-              <span className="block font-semibold">{z.name}</span>
-              <span className="text-[10px] opacity-70">{z.range}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {s.admin && (
-        <section className="glass p-5 lg:col-span-2">
-          <h2 className="mb-1 text-lg font-semibold">🧪 Chế độ test (Admin)</h2>
-          <p className="mb-3 text-xs text-muted-foreground">
-            Đang chạy dữ liệu thử trong bộ nhớ. Nút tăng tài nguyên cộng thẳng vào số liệu, không
-            ghi lịch sử; tải backup bị khóa khi chế độ này bật.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["xp", "+100 XP"],
-                ["catCoins", "+100 Coin"],
-                ["lizardGems", "+10 Gem"],
-                ["spinTickets", "+5 Lượt quay"],
-                ["streak", "+1 Streak"],
-                ["petXp", "+50 XP Pet"],
-              ] as [AdminBoostKind, string][]
-            ).map(([kind, label]) => (
-              <Button
-                key={kind}
-                variant="outline"
-                size="sm"
-                onClick={() => adminBoost(kind, boostAmount(kind))}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3"
-            onClick={() => {
-              set({ admin: false });
-            }}
-          >
-            Tắt chế độ test
-          </Button>
-        </section>
+            </section>
+          )}
+        </>
       )}
 
-      <section className="glass p-5 lg:col-span-2">
-        <h2 className="mb-1 text-lg font-semibold">💾 Dữ liệu</h2>
-        <StorageUsage />
-        <p className="mb-3 text-xs text-muted-foreground">
-          {data.backup.lastBackupAt
-            ? `Lần sao lưu cuối: ${new Date(data.backup.lastBackupAt).toLocaleString("vi-VN")}`
-            : "Chưa sao lưu lần nào — nên tải file JSON để giữ an toàn."}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={s.admin}
-            title={
-              s.admin
-                ? "Chế độ test (Admin) đang bật — tắt trước khi tải backup"
-                : "Tải dữ liệu hiện tại ra file JSON"
-            }
-            onClick={download}
-          >
-            {s.admin ? "🔒 Tải file JSON (khóa)" : "⬇️ Tải file JSON"}
-          </Button>
-          <Button
-            variant="outline"
-            title="Đọc file backup JSON và thay thế dữ liệu đang chạy"
-            onClick={importBackup}
-          >
-            ⬆️ Nhập backup
-          </Button>
-          <TimeCapsuleButton />
-        </div>
-        <OriginButton />
-      </section>
+      {section === "data" && (
+        <>
+          <section className="glass p-5 lg:col-span-2">
+            <h2 className="mb-1 text-lg font-semibold">💾 Dữ liệu</h2>
+            <StorageUsage />
+            <p className="mb-3 text-xs text-muted-foreground">
+              {data.backup.lastBackupAt
+                ? `Lần sao lưu cuối: ${new Date(data.backup.lastBackupAt).toLocaleString("vi-VN")}`
+                : "Chưa sao lưu lần nào — nên tải file JSON để giữ an toàn."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={s.admin}
+                title={
+                  s.admin
+                    ? "Chế độ test (Admin) đang bật — tắt trước khi tải backup"
+                    : "Tải dữ liệu hiện tại ra file JSON"
+                }
+                onClick={download}
+              >
+                {s.admin ? "🔒 Tải file JSON (khóa)" : "⬇️ Tải file JSON"}
+              </Button>
+              <Button
+                variant="outline"
+                title="Đọc file backup JSON và thay thế dữ liệu đang chạy"
+                onClick={importBackup}
+              >
+                ⬆️ Nhập backup
+              </Button>
+              <TimeCapsuleButton />
+            </div>
+            <OriginButton />
+          </section>
 
-      <section className="glass p-5 lg:col-span-2">
-        <h2 className="mb-1 text-lg font-semibold">🩺 Sức khỏe dữ liệu</h2>
-        <DataHealth />
-      </section>
+          <section className="glass p-5 lg:col-span-2">
+            <h2 className="mb-1 text-lg font-semibold">🩺 Sức khỏe dữ liệu</h2>
+            <DataHealth />
+          </section>
+        </>
+      )}
     </div>
   );
 }

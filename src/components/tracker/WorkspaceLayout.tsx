@@ -39,33 +39,52 @@ import { Button } from "@/components/ui/button";
 import { FitnessTab } from "./FitnessTab";
 import { MeditationTab } from "./MeditationTab";
 import { ChoresTab } from "./ChoresTab";
+import { VoidMarket } from "./VoidMarket";
+import { AlchemyForge } from "./AlchemyForge";
+import { AstralObservatory } from "./AstralObservatory";
 import { StudyHub } from "./StudyHub";
 
-type TodayViewMode = "list" | "eisenhower" | "timeline";
-
-const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string }> = {
+const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string; desc?: string }> = {
   today: { title: "Tổng quan hôm nay", icon: "☀️" },
+  eisenhower: {
+    title: "Ma trận Eisenhower",
+    icon: "🧭",
+    desc: "Phân loại việc hôm nay theo mức độ Khẩn cấp & Quan trọng",
+  },
+  timeline: {
+    title: "Timeline 24h",
+    icon: "⏳",
+    desc: "Kéo thả việc vào khung giờ, tự xếp lịch, né giờ học và khung cố định",
+  },
   study_hub: { title: "Học tập · Nhiệm vụ & Bấm giờ", icon: "📝" },
+  grades: { title: "Học tập · Sổ điểm & Môn", icon: "📊" },
+  week: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
+  exams: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
+  study: { title: "Học tập · Flashcard & Ôn tập", icon: "🃏" },
+  study_games: { title: "Học tập · Trò chơi ôn bài", icon: "🎮" },
+  study_maps: { title: "Học tập · Sơ đồ tư duy", icon: "🧠" },
   fitness: { title: "Tập thể dục & Rèn luyện", icon: "💪" },
   meditation: { title: "Thiền & Tĩnh tâm", icon: "🧘" },
   chores: { title: "Việc vặt & Đời sống", icon: "🧹" },
-  eisenhower: { title: "Ma trận Eisenhower", icon: "🧭" },
-  timeline: { title: "Timeline 24h", icon: "⏳" },
-  week: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
-  exams: { title: "Học tập · Thời khóa biểu & Thi", icon: "📅" },
-  grades: { title: "Học tập · Sổ điểm & Môn", icon: "📊" },
-  study: { title: "Học tập · Thư viện & Sơ đồ", icon: "🎓" },
-  shop: { title: "Cửa hàng & Sòng bài", icon: "🛍️" },
-  stats: { title: "Thống kê & Giờ vàng", icon: "📊" },
-  chronicle: { title: "Nhật ký & Báo cáo", icon: "📖" },
-  settings: { title: "Cài đặt & Sức khỏe dữ liệu", icon: "⚙️" },
+  pet: { title: "Vương quốc · Pet & Phòng", icon: "🐱" },
+  shop: { title: "Vương quốc · Cửa hàng & Tủ đồ", icon: "🛒" },
+  market: { title: "Vương quốc · Chợ Hư Không", icon: "🌌" },
+  forge: { title: "Vương quốc · Lò Giả Kim", icon: "⚗️" },
+  casino: { title: "Vương quốc · Sòng Bạc Hư Không", icon: "🎰" },
+  observatory: { title: "Vương quốc · Đài Thiên Văn", icon: "🔭" },
+  stats: { title: "Thống kê & Giờ vàng", icon: "📈" },
+  chronicle: { title: "Nhật ký · Báo cáo tuần & tháng", icon: "📰" },
+  hall: { title: "Nhật ký · Kỷ yếu & Bản đồ sao", icon: "🏛️" },
+  friend: { title: "Nhật ký · Tiến trình bạn bè", icon: "👥" },
+  settings: { title: "Cài đặt · Chung & Tập trung", icon: "⚙️" },
+  data: { title: "Cài đặt · Dữ liệu & Sao lưu", icon: "💾" },
 };
+
+const ALL_TABS = Object.keys(VIEW_TITLES) as WorkspaceTab[];
 
 export function WorkspaceLayout() {
   const { data } = useTracker();
   const [currentTab, setCurrentTab] = useState<WorkspaceTab>("today");
-  const [todayView, setTodayView] = useState<TodayViewMode>("list");
-  const [chronicleView, setChronicleView] = useState<"report" | "hall" | "friend">("report");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 1024,
@@ -76,25 +95,7 @@ export function WorkspaceLayout() {
   useEffect(() => {
     const onGoto = (e: CustomEvent<string>) => {
       const target = e.detail as WorkspaceTab;
-      if (
-        [
-          "today",
-          "study_hub",
-          "fitness",
-          "meditation",
-          "chores",
-          "eisenhower",
-          "timeline",
-          "week",
-          "exams",
-          "grades",
-          "study",
-          "shop",
-          "stats",
-          "chronicle",
-          "settings",
-        ].includes(target)
-      ) {
+      if (ALL_TABS.includes(target)) {
         setCurrentTab(target);
       }
     };
@@ -122,11 +123,7 @@ export function WorkspaceLayout() {
       {/* 1. Left Sidebar Pane */}
       <WorkspaceSidebar
         currentTab={currentTab}
-        onTabChange={(tab) => {
-          setCurrentTab(tab);
-          if (tab === "eisenhower") setTodayView("eisenhower");
-          if (tab === "timeline") setTodayView("timeline");
-        }}
+        onTabChange={setCurrentTab}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
       />
@@ -136,23 +133,13 @@ export function WorkspaceLayout() {
         {/* Top Header Bar */}
         <header className="flex min-h-[61px] flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-card/40 px-5 py-3.5 backdrop-blur-md">
           {(() => {
-            let icon = VIEW_TITLES[currentTab]?.icon ?? "☀️";
-            let title = VIEW_TITLES[currentTab]?.title ?? "Hôm nay";
-            let desc = formattedToday;
-
-            if (currentTab === "today") {
-              if (todayView === "eisenhower") {
-                icon = "🧭";
-                title = "Ma trận Eisenhower (4 ô ưu tiên)";
-                desc = "Phân loại việc hôm nay theo mức độ Khẩn cấp & Quan trọng";
-              } else if (todayView === "timeline") {
-                icon = "⏳";
-                title = "Timeline 24h (Dòng chảy trong ngày)";
-                desc = "Khung giờ trong ngày kết hợp giờ học lớp, lịch riêng và nhiệm vụ";
-              } else {
-                desc = `Học, việc vặt, tập & thiền trong ngày · ${formattedToday}`;
-              }
-            }
+            const icon = VIEW_TITLES[currentTab]?.icon ?? "☀️";
+            const title = VIEW_TITLES[currentTab]?.title ?? "Hôm nay";
+            const desc =
+              VIEW_TITLES[currentTab]?.desc ??
+              (currentTab === "today"
+                ? `Học, việc vặt, tập & thiền trong ngày · ${formattedToday}`
+                : formattedToday);
 
             return (
               <div className="flex items-center gap-3">
@@ -177,45 +164,6 @@ export function WorkspaceLayout() {
           })()}
 
           <div className="flex items-center gap-2">
-            {/* Today sub-view selector chips */}
-            {currentTab === "today" && (
-              <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-muted/30 p-1">
-                <button
-                  type="button"
-                  onClick={() => setTodayView("list")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    todayView === "list"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  ☀️ Tổng quan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTodayView("eisenhower")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    todayView === "eisenhower"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  🧭 Eisenhower
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTodayView("timeline")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    todayView === "timeline"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  ⏳ Timeline
-                </button>
-              </div>
-            )}
-
             {/* Real-time Synced Currency HUD */}
             <div
               className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/60 px-2.5 py-1 text-xs font-semibold backdrop-blur-sm shadow-xs"
@@ -274,123 +222,79 @@ export function WorkspaceLayout() {
 
         {/* Scrollable Main View Content */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5">
-          {currentTab === "today" && todayView === "list" && <TodayPanel />}
+          {currentTab === "today" && <TodayPanel />}
 
-          {(currentTab === "eisenhower" ||
-            (currentTab === "today" && todayView === "eisenhower")) && (
+          {currentTab === "eisenhower" && (
             <EisenhowerMatrixView
               onSelectTask={setSelectedTaskId}
               selectedTaskId={selectedTaskId}
             />
           )}
 
-          {(currentTab === "timeline" || (currentTab === "today" && todayView === "timeline")) && (
+          {currentTab === "timeline" && (
             <TimelineView onSelectTask={setSelectedTaskId} selectedTaskId={selectedTaskId} />
           )}
 
           {currentTab === "study_hub" && <StudyHub initialSubTab="tasks" />}
-
           {currentTab === "grades" && <StudyHub initialSubTab="grades" />}
-
-          {currentTab === "week" && <StudyHub initialSubTab="schedule" />}
-
-          {currentTab === "exams" && <StudyHub initialSubTab="schedule" />}
-
+          {(currentTab === "week" || currentTab === "exams") && (
+            <StudyHub initialSubTab="schedule" />
+          )}
           {currentTab === "study" && <StudyHub initialSubTab="library" />}
+          {currentTab === "study_games" && <StudyHub initialSubTab="games" />}
+          {currentTab === "study_maps" && <StudyHub initialSubTab="maps" />}
 
           {currentTab === "fitness" && <FitnessTab />}
-
           {currentTab === "meditation" && <MeditationTab />}
-
           {currentTab === "chores" && <ChoresTab />}
 
-          {currentTab === "shop" && (
-            <div className="space-y-5">
-              <PetWidget />
-              <Casino />
-              <PetShop />
-            </div>
-          )}
+          {currentTab === "pet" && <PetWidget />}
+          {currentTab === "shop" && <PetShop />}
+          {currentTab === "market" && <VoidMarket />}
+          {currentTab === "forge" && <AlchemyForge />}
+          {currentTab === "casino" && <Casino />}
+          {currentTab === "observatory" && <AstralObservatory />}
 
           {currentTab === "stats" && (
             <div className="space-y-5">
               <HeatmapCard />
               <div className="grid gap-4 sm:gap-5 grid-cols-1 xl:grid-cols-2">
+                <SubjectChartCard />
                 <InterruptionChartCard />
-                <MonthlyReportCard />
               </div>
-              <FocusJournalCard />
             </div>
           )}
 
           {currentTab === "chronicle" && (
             <div className="space-y-5">
-              {/* Chronicle Sub-Tabs */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
-                <button
-                  type="button"
-                  onClick={() => setChronicleView("report")}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    chronicleView === "report"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span>📰 Báo cáo tuần &amp; Nhật báo</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChronicleView("hall")}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    chronicleView === "hall"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span>🏛️ Kỷ yếu &amp; Thành tựu</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChronicleView("friend")}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                    chronicleView === "friend"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span>👥 Tiến trình bạn bè</span>
-                </button>
+              <div className="grid gap-5 grid-cols-1 xl:grid-cols-2">
+                <WeeklyReportCard />
+                <WeekReviewCard />
               </div>
-
-              {chronicleView === "report" && (
-                <div className="space-y-5">
-                  <div className="grid gap-5 grid-cols-1 xl:grid-cols-2">
-                    <WeeklyReportCard />
-                    <WeekReviewCard />
-                  </div>
-                  <AdventureNewspaperCard />
-                </div>
-              )}
-
-              {chronicleView === "hall" && (
-                <div className="grid gap-5 grid-cols-1 xl:grid-cols-2">
-                  <HallOfFameCard />
-                  <div className="space-y-5">
-                    <ConstellationMap />
-                    <PetAdventureLogCard />
-                  </div>
-                </div>
-              )}
-
-              {chronicleView === "friend" && (
-                <div className="max-w-3xl">
-                  <FriendViewCard />
-                </div>
-              )}
+              <MonthlyReportCard />
+              <FocusJournalCard />
+              <AdventureNewspaperCard />
             </div>
           )}
 
-          {currentTab === "settings" && <SettingsPanel />}
+          {currentTab === "hall" && (
+            <div className="grid gap-5 grid-cols-1 xl:grid-cols-2">
+              <HallOfFameCard />
+              <div className="space-y-5">
+                <ConstellationMap />
+                <PetAdventureLogCard />
+              </div>
+            </div>
+          )}
+
+          {currentTab === "friend" && (
+            <div className="max-w-3xl">
+              <FriendViewCard />
+            </div>
+          )}
+
+          {currentTab === "settings" && <SettingsPanel section="general" />}
+          {currentTab === "data" && <SettingsPanel section="data" />}
         </div>
       </section>
 

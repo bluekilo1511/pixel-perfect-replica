@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTracker } from "@/lib/tracker/store";
 
-const TAB_ORDER = ["today", "stats", "study", "week", "shop", "chronicle", "settings"];
+const TAB_ORDER = ["today", "study_hub", "fitness", "meditation", "chores", "timeline", "stats"];
 
 function isTyping(el: EventTarget | null): boolean {
   const t = el as HTMLElement | null;

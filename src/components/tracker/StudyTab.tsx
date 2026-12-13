@@ -138,7 +138,19 @@ function persist(key: string, value: string) {
 }
 
 /** 🎓 Học tập: Quizlet-style deck editor + quiz / matching / true-false games + history. */
-export function StudyTab() {
+export type StudySection = "learn" | "games" | "maps";
+
+const SECTION_TITLE: Record<StudySection, string> = {
+  learn: "🃏 Flashcard & Ôn tập",
+  games: "🎮 Trò chơi ôn bài",
+  maps: "🧠 Sơ đồ tư duy",
+};
+
+/**
+ * `section` (từ thanh bên) cố định mục đang xem; khi có section thì ẩn thanh chọn mục ở giữa
+ * để không bị trùng điều hướng với menu bên trái. Riêng "Trò chơi" vẫn có nút xem Lịch sử điểm.
+ */
+export function StudyTab({ section }: { section?: StudySection } = {}) {
   const { data, update } = useTracker();
   const today = dateStr();
   // Cards, mindmaps and the library tree live in IndexedDB (one record per deck,
@@ -255,6 +267,10 @@ export function StudyTab() {
     setView(v);
     persist("ppr.studyView", v);
   };
+  useEffect(() => {
+    if (!section) return;
+    setView((v) => (section === "games" && v === "history" ? v : section));
+  }, [section]);
   const pickDeck = (deckId: string) => {
     setActiveDeck(deckId);
     persist("ppr.studyDeck", deckId);
@@ -1106,18 +1122,24 @@ export function StudyTab() {
   return (
     <section className="glass p-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">🎓 Học tập</h2>
-        <span className="text-xs text-muted-foreground">
-          {stats.total} thẻ · ⏰ {stats.due} đến hạn · 🎁 còn {rewardsLeft} lượt thưởng
-        </span>
+        <h2 className="text-lg font-semibold">{section ? SECTION_TITLE[section] : "🎓 Học tập"}</h2>
+        {section !== "maps" && (
+          <span className="text-xs text-muted-foreground">
+            {stats.total} thẻ · ⏰ {stats.due} đến hạn · 🎁 còn {rewardsLeft} lượt thưởng
+          </span>
+        )}
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Soạn bộ ôn từng dòng như Quizlet, rủ thẻ thành trắc nghiệm / ghép cặp / đúng–sai. Thẻ nhớ
-        thì giãn dần, quên thì quay lại đúng lúc.
-      </p>
+      {section !== "maps" && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          Soạn bộ ôn từng dòng như Quizlet, rủ thẻ thành trắc nghiệm / ghép cặp / đúng–sai. Thẻ nhớ
+          thì giãn dần, quên thì quay lại đúng lúc.
+        </p>
+      )}
 
       <div
-        className="mb-4 flex gap-2 overflow-x-auto pb-1"
+        className={
+          section && section !== "games" ? "hidden" : "mb-4 flex gap-2 overflow-x-auto pb-1"
+        }
         role="tablist"
         aria-label="Học tập các mục"
       >
@@ -1128,22 +1150,26 @@ export function StudyTab() {
             ["maps", "🗺️ Sơ đồ"],
             ["history", "🏆 Lịch sử"],
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={view === key}
-            onClick={() => pickView(key)}
-            className={
-              view === key
-                ? "shrink-0 rounded-full px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground shadow"
-                : "shrink-0 rounded-full px-4 py-2 text-sm font-medium bg-secondary/60 text-foreground/75 hover:bg-secondary hover:text-foreground"
-            }
-          >
-            {label}
-          </button>
-        ))}
+        )
+          .filter(([key]) =>
+            !section ? true : section === "games" ? key === "games" || key === "history" : false,
+          )
+          .map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => pickView(key)}
+              className={
+                view === key
+                  ? "shrink-0 rounded-full px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground shadow"
+                  : "shrink-0 rounded-full px-4 py-2 text-sm font-medium bg-secondary/60 text-foreground/75 hover:bg-secondary hover:text-foreground"
+              }
+            >
+              {label}
+            </button>
+          ))}
       </div>
 
       {library && view === "learn" && (

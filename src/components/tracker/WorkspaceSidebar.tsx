@@ -17,10 +17,20 @@ export type WorkspaceTab =
   | "exams"
   | "grades"
   | "study"
+  | "study_games"
+  | "study_maps"
+  | "pet"
   | "shop"
+  | "market"
+  | "forge"
+  | "casino"
+  | "observatory"
   | "stats"
   | "chronicle"
-  | "settings";
+  | "hall"
+  | "friend"
+  | "settings"
+  | "data";
 
 interface Props {
   currentTab: WorkspaceTab;
@@ -53,7 +63,10 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
   const neededXp = xpForLevel(level);
   const xpPercent = Math.min(100, Math.round((data.game.xp / neededXp) * 100));
 
-  const [studyMenuOpen, setStudyMenuOpen] = useState(true);
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
+    today: true,
+    study_hub: true,
+  });
 
   const GROUPS: { title: string; items: NavItem[] }[] = [
     {
@@ -61,9 +74,14 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
       items: [
         {
           id: "today",
-          label: "Tổng quan hôm nay",
+          label: "Hôm nay",
           icon: "☀️",
           badge: pendingCount > 0 ? pendingCount : undefined,
+          subItems: [
+            { id: "today", label: "Tổng quan", icon: "🏠" },
+            { id: "timeline", label: "Timeline 24h", icon: "⏳" },
+            { id: "eisenhower", label: "Ma trận Eisenhower", icon: "🧭" },
+          ],
         },
         {
           id: "study_hub",
@@ -74,19 +92,13 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
             { id: "study_hub", label: "Nhiệm vụ & Bấm giờ", icon: "📝" },
             { id: "grades", label: "Sổ điểm & Môn", icon: "📊" },
             { id: "week", label: "Thời khóa biểu & Thi", icon: "📅" },
-            { id: "study", label: "Thư viện & Sơ đồ", icon: "🎓" },
+            { id: "study", label: "Flashcard & Ôn tập", icon: "🃏" },
+            { id: "study_games", label: "Trò chơi ôn bài", icon: "🎮" },
+            { id: "study_maps", label: "Sơ đồ tư duy", icon: "🧠" },
           ],
         },
-        {
-          id: "fitness",
-          label: "Tập thể dục",
-          icon: "💪",
-        },
-        {
-          id: "meditation",
-          label: "Thiền & Tĩnh tâm",
-          icon: "🧘",
-        },
+        { id: "fitness", label: "Tập thể dục", icon: "💪" },
+        { id: "meditation", label: "Thiền & Tĩnh tâm", icon: "🧘" },
         {
           id: "chores",
           label: "Việc vặt",
@@ -96,18 +108,49 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
       ],
     },
     {
-      title: "Vương quốc & Tiện ích",
+      title: "Vương quốc & Hệ thống",
       items: [
-        { id: "shop", label: "Cửa hàng & Sòng bài", icon: "🛍️" },
-        { id: "stats", label: "Thống kê & Giờ vàng", icon: "📊" },
-        { id: "chronicle", label: "Nhật ký & Báo cáo", icon: "📖" },
-        { id: "settings", label: "Cài đặt & Dữ liệu", icon: "⚙️" },
+        {
+          id: "pet",
+          label: "Vương quốc",
+          icon: "🏰",
+          subItems: [
+            { id: "pet", label: "Pet & Phòng", icon: "🐱" },
+            { id: "shop", label: "Cửa hàng & Tủ đồ", icon: "🛒" },
+            { id: "market", label: "Chợ Hư Không", icon: "🌌" },
+            { id: "forge", label: "Lò Giả Kim", icon: "⚗️" },
+            { id: "casino", label: "Sòng bạc", icon: "🎰" },
+            { id: "observatory", label: "Đài Thiên Văn", icon: "🔭" },
+          ],
+        },
+        { id: "stats", label: "Thống kê & Giờ vàng", icon: "📈" },
+        {
+          id: "chronicle",
+          label: "Nhật ký",
+          icon: "📖",
+          subItems: [
+            { id: "chronicle", label: "Báo cáo tuần & tháng", icon: "📰" },
+            { id: "hall", label: "Kỷ yếu & Bản đồ sao", icon: "🏛️" },
+            { id: "friend", label: "Tiến trình bạn bè", icon: "👥" },
+          ],
+        },
+        {
+          id: "settings",
+          label: "Cài đặt",
+          icon: "⚙️",
+          subItems: [
+            { id: "settings", label: "Chung & Tập trung", icon: "🎛️" },
+            { id: "data", label: "Dữ liệu & Sao lưu", icon: "💾" },
+          ],
+        },
       ],
     },
   ];
 
-  const isStudyTabActive = (tab: WorkspaceTab) =>
-    ["study_hub", "grades", "week", "exams", "study"].includes(tab);
+  const isItemActive = (item: NavItem) =>
+    currentTab === item.id ||
+    (item.id === "study_hub" && currentTab === "exams") ||
+    !!item.subItems?.some((s) => s.id === currentTab);
 
   return (
     <aside
@@ -237,15 +280,15 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
               </p>
             )}
             {group.items.map((item) => {
-              const isStudy = item.id === "study_hub";
-              const active = isStudy ? isStudyTabActive(currentTab) : currentTab === item.id;
+              const active = isItemActive(item);
+              const menuOpen = openMenus[item.id] ?? active;
 
               return (
                 <div key={item.id} className="space-y-0.5">
                   <button
                     type="button"
                     onClick={() => {
-                      if (isStudy) setStudyMenuOpen(true);
+                      if (item.subItems) setOpenMenus((m) => ({ ...m, [item.id]: true }));
                       onTabChange(item.id);
                     }}
                     title={item.label}
@@ -273,11 +316,11 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
                       <span
                         onClick={(e) => {
                           e.stopPropagation();
-                          setStudyMenuOpen(!studyMenuOpen);
+                          setOpenMenus((m) => ({ ...m, [item.id]: !menuOpen }));
                         }}
                         className="p-0.5 text-xs opacity-75 hover:opacity-100"
                       >
-                        {studyMenuOpen ? (
+                        {menuOpen ? (
                           <ChevronDown className="w-3.5 h-3.5" />
                         ) : (
                           <ChevronRight className="w-3.5 h-3.5" />
@@ -299,7 +342,7 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
                   </button>
 
                   {/* Sub-items for Study Hub */}
-                  {!collapsed && isStudy && studyMenuOpen && item.subItems && (
+                  {!collapsed && menuOpen && item.subItems && (
                     <div className="ml-4 pl-2 border-l border-border/60 space-y-0.5 pt-0.5 pb-1">
                       {item.subItems.map((sub) => {
                         const isSubActive =

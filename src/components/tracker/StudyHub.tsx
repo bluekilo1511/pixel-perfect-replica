@@ -15,9 +15,8 @@ import { shiftDate } from "@/lib/tracker/gamify";
 import { GradeBookCard } from "./GradeBookCard";
 import { SubjectChartCard } from "./SubjectChartCard";
 import { Timetable } from "./Timetable";
-import { ExamCard, WeekGoalsCard, TaskRow } from "./TodayPanel";
+import { ExamCard, TaskRow, QuickTemplatesCard } from "./TodayPanel";
 import { SpecialDaysCard } from "./SpecialDaysCard";
-import { WeeklyGoalCard } from "./WeeklyGoalCard";
 import { ExtraScheduleCard } from "./ExtraScheduleCard";
 import { PersonalScheduleCard } from "./PersonalScheduleCard";
 import { TomorrowPrepCard } from "./TomorrowPrepCard";
@@ -29,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
-export type StudySubTab = "tasks" | "grades" | "schedule" | "library";
+export type StudySubTab = "tasks" | "grades" | "schedule" | "library" | "games" | "maps";
 
 interface StudyHubProps {
   /** Driven by the left sidebar — the single source of navigation. */
@@ -305,6 +304,7 @@ function StudyTasks() {
             </Button>
           </form>
 
+          <QuickTemplatesCard />
           <TomorrowPrepCard />
 
           <div className="flex items-start gap-3 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs leading-relaxed">
@@ -409,8 +409,6 @@ export const StudyHub: React.FC<StudyHubProps> = ({ initialSubTab = "tasks" }) =
               <SpecialDaysCard />
             </div>
             <div className="space-y-5">
-              <WeeklyGoalCard />
-              <WeekGoalsCard />
               <ExtraScheduleCard />
             </div>
           </div>
@@ -418,7 +416,9 @@ export const StudyHub: React.FC<StudyHubProps> = ({ initialSubTab = "tasks" }) =
       )}
 
       {/* Sub-tab 4: Library, Flashcards & Mindmaps */}
-      {activeSubTab === "library" && <StudyTab />}
+      {activeSubTab === "library" && <StudyTab section="learn" />}
+      {activeSubTab === "games" && <StudyTab section="games" />}
+      {activeSubTab === "maps" && <StudyTab section="maps" />}
     </div>
   );
 };
