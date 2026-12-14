@@ -364,7 +364,10 @@ export function SettingsPanel({ section = "general" }: { section?: "general" | "
                   onCheckedChange={(v) => set({ batterySaver: v })}
                 />
               </Row>
-              <Row label="Nghỉ tự động" hint="Tự bắt đầu nghỉ sau mỗi phiên học">
+              <Row
+                label="Nghỉ tự động"
+                hint="Tự nghỉ sau mỗi phiên Pomodoro hoặc task học có bấm giờ (kể cả xong sớm). Đồng hồ nghỉ hiện ở cuối màn hình, tab nào cũng thấy"
+              >
                 <Switch
                   checked={s.autoBreak}
                   aria-label="Nghỉ tự động"

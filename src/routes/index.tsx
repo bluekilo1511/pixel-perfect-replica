@@ -1,3 +1,4 @@
+import { BreakBanner } from "@/components/tracker/BreakBanner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { TrackerProvider, useTracker } from "@/lib/tracker/store";
@@ -100,6 +101,7 @@ function AppInner() {
       <WorkspaceLayout />
       <LevelUpOverlay />
       <TimerFullscreen />
+      <BreakBanner />
       <EvolutionFx />
       <KeyboardShortcuts />
       <CommandPalette />

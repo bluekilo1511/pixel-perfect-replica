@@ -248,7 +248,9 @@ export function WorkspaceLayout() {
           {currentTab === "meditation" && <MeditationTab />}
           {currentTab === "chores" && <ChoresTab />}
 
-          {currentTab === "pet" && <PetWidget />}
+          {/* Always mounted (hidden off-tab) so its Pomodoro keeps running, finishes and
+              answers "start Pomodoro" requests from other tabs. */}
+          <PetWidget hidden={currentTab !== "pet"} />
           {currentTab === "shop" && <PetShop />}
           {currentTab === "market" && <VoidMarket />}
           {currentTab === "forge" && <AlchemyForge />}

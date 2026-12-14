@@ -10,6 +10,8 @@ import {
   type SetStateAction,
 } from "react";
 import { toast } from "sonner";
+import { endBreak, isOnBreak, startBreak } from "./breakTimer";
+import { getHud } from "./hudBus";
 import {
   addMaterial,
   addWaterCup,
@@ -429,9 +431,18 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const finish = useCallback(
     (id: string, fromTimer = false, customMinutes?: number) => {
       let resolvedMinutes = customMinutes;
+      const curTimer = timerRef.current;
+      const taskBefore = dataRef.current.tasks.find((t) => t.id === id);
+      // The task's own countdown was used (running now, or paused part-way):
+      // finishing it — on time or early — earns the auto-break.
+      const timerUsed =
+        fromTimer ||
+        curTimer?.taskId === id ||
+        (!!taskBefore &&
+          taskBefore.remainingSeconds > 0 &&
+          taskBefore.remainingSeconds < taskBefore.minutes * 60);
       if (resolvedMinutes === undefined) {
-        const curTimer = timerRef.current;
-        const task = dataRef.current.tasks.find((t) => t.id === id);
+        const task = taskBefore;
         if (task && task.minutes > 0) {
           if (curTimer && curTimer.taskId === id) {
             // Timer was actively running when finished
@@ -479,8 +490,14 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         }
         petLvs = r.petLevels;
         prevTask = prev.tasks.find((t) => t.id === id) ?? null;
+        const doneTask = prev.tasks.find((t) => t.id === id);
         shouldAutoBreak =
-          fromTimer && r.data.settings.autoBreak && r.data.settings.breakMinutes > 0;
+          timerUsed &&
+          !!doneTask &&
+          doneTask.minutes > 0 &&
+          !isChoreTask(doneTask) &&
+          r.data.settings.autoBreak &&
+          r.data.settings.breakMinutes > 0;
         void saveSnapshot(r.data);
         return r.data;
       });
@@ -488,8 +505,11 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       if (!rewarded || !rData) return;
       setTimer((t) => (t?.taskId === id ? null : t));
       celebrate();
-      if (shouldAutoBreak) {
-        window.dispatchEvent(new CustomEvent("pp-auto-break"));
+      // Skip when a pet Pomodoro is running or a break is already on.
+      if (shouldAutoBreak && !getHud().running && !isOnBreak()) {
+        const mins = latestData.current.settings.breakMinutes;
+        startBreak(mins);
+        toast(`☕ Nghỉ ${mins} phút nhé — đồng hồ nghỉ ở dưới màn hình.`, { duration: 5000 });
       }
       const undoTask = prevTask;
       const finalTask = prevTask as Task | null;
@@ -633,6 +653,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     if (!task || task.completed || task.rewardClaimed || task.minutes <= 0) return;
     if (timer) pauseTimer();
     runPauses.current = 0;
+    if (isOnBreak()) endBreak(); // starting work ends the break early
     const secs = task.remainingSeconds > 0 ? task.remainingSeconds : task.minutes * 60;
     setTimer({ taskId: id, endAt: Date.now() + secs * 1000, remaining: secs });
   };
