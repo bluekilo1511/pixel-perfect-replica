@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   HeartHandshake,
   Lock,
@@ -167,9 +168,10 @@ export function SecretManifestoModal({
     year: "numeric",
   });
 
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-300"
+      className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-300"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -177,7 +179,7 @@ export function SecretManifestoModal({
       aria-modal="true"
     >
       <div
-        className={`relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-all duration-300 ${currentTheme.bg} ${currentTheme.border} ${currentTheme.text}`}
+        className={`relative w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-all duration-300 ${currentTheme.bg} ${currentTheme.border} ${currentTheme.text}`}
       >
         {/* Ancient decorative top border */}
         <div className="h-1.5 w-full bg-gradient-to-r from-amber-500/0 via-amber-400 to-amber-500/0 opacity-80" />
@@ -447,6 +449,7 @@ export function SecretManifestoModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
