@@ -7,6 +7,28 @@ const task = (over: Partial<Parameters<typeof makeTask>[4]> = {}) =>
   makeTask("Ôn Hóa", "pomodoro", 25, today, { remindAt: "20:00", ...over });
 
 describe("dueReminders", () => {
+  it("gives a heads-up 5 minutes before, then the start reminder", () => {
+    const t = task();
+    const fired = new Set<string>();
+    expect(dueReminders([t], today, 19 * 60 + 54, fired, 15, 5)).toHaveLength(0);
+    const pre = dueReminders([t], today, 19 * 60 + 55, fired, 15, 5);
+    expect(pre).toHaveLength(1);
+    expect(pre[0]!.kind).toBe("pre");
+    expect(pre[0]!.minutesLeft).toBe(5);
+    fired.add(pre[0]!.key);
+    expect(dueReminders([t], today, 19 * 60 + 57, fired, 15, 5)).toHaveLength(0);
+    const start = dueReminders([t], today, 20 * 60, fired, 15, 5);
+    expect(start.map((r) => r.kind)).toEqual(["start"]);
+    expect(start[0]!.key).toBe(`${t.id}@${today}`);
+    expect(pruneFiredKeys([...fired, start[0]!.key], today)).toHaveLength(2);
+  });
+
+  it("skips the heads-up once the start reminder has fired", () => {
+    const t = task();
+    const fired = new Set([`${t.id}@${today}`]);
+    expect(dueReminders([t], today, 19 * 60 + 58, fired, 15, 5)).toHaveLength(0);
+  });
+
   it("fires when the time has arrived, once per day", () => {
     const t = task();
     const fired = new Set<string>();

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
 import { dateStr } from "@/lib/tracker/model";
-import { dueReminders, pruneFiredKeys } from "@/lib/tracker/reminders";
+import { REMINDER_LEAD_MINUTES, dueReminders, pruneFiredKeys } from "@/lib/tracker/reminders";
 import { ting } from "@/lib/tracker/effects";
 
 const STORE_KEY = "ttp-reminders-fired";
@@ -25,7 +25,7 @@ const saveFired = (keys: string[]) => {
   }
 };
 
-/** Fires each task's ⏰ reminder once per day: a toast, chime, plus a browser notification when allowed.
+/** Fires each task's reminders once per day — a heads-up 5 minutes before and one at the start time: a toast, chime, plus a browser notification when allowed.
  * Headless: zero layout shift on the main layout.
  */
 export function TaskReminders() {
@@ -66,20 +66,25 @@ export function TaskReminders() {
       const curMin = curNow.getHours() * 60 + curNow.getMinutes();
 
       // Look back at most 15 minutes
-      const due = dueReminders(data.tasks, curToday, curMin, fired, 15);
+      const due = dueReminders(data.tasks, curToday, curMin, fired, 15, REMINDER_LEAD_MINUTES);
       if (!due.length) return;
 
       for (const r of due) {
         fired.add(r.key);
         ting();
-        toast.info(`⏰ ${r.title}`, {
-          description: `Đã tới giờ nhắc ${r.hhmm} — bắt tay vào làm nhé!`,
-          duration: 10_000,
+        const pre = r.kind === "pre";
+        const lead = `còn ${r.minutesLeft} phút nữa (${r.hhmm})`;
+        toast.info(pre ? `🔔 Sắp tới: ${r.title}` : `⏰ ${r.title}`, {
+          description: pre
+            ? `${lead} — chuẩn bị sách vở, nước uống nhé!`
+            : `Đã tới giờ ${r.hhmm} — bắt tay vào làm nhé!`,
+          duration: pre ? 8_000 : 10_000,
         });
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           try {
-            new Notification("Blueliz Task Tracker", {
-              body: `${r.title} — đã tới giờ nhắc ${r.hhmm}`,
+            new Notification(pre ? "Sắp tới giờ" : "Đã tới giờ", {
+              body: pre ? `${r.title} — ${lead}` : `${r.title} — bắt đầu lúc ${r.hhmm}`,
+              tag: r.key,
             });
           } catch {
             /* ignore notification error */
