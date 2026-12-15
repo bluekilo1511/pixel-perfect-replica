@@ -11,6 +11,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { endBreak, isOnBreak, startBreak } from "./breakTimer";
+import { MID_BREAK_MINUTES, midBreaksLeft } from "./studySessions";
 import { getHud } from "./hudBus";
 import {
   addMaterial,
@@ -116,6 +117,8 @@ interface Store {
   pauseTimer: () => void;
   resetTimer: (id?: string) => void;
   adjustTimer: (id: string, deltaMinutes: number) => number | null;
+  /** Short break in the middle of a running session; the timer resumes after it. */
+  takeMidBreak: (id: string) => boolean;
   finish: (id: string, fromTimer?: boolean, customMinutes?: number) => void;
   adjustCompletedTaskMinutes: (taskId: string, newMinutes: number) => void;
   drinkWater: () => void;
@@ -648,6 +651,35 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     return deltaSec / 60;
   };
 
+  const takeMidBreak = (id: string): boolean => {
+    const cur = timerRef.current;
+    if (!cur || cur.taskId !== id) return false;
+    const task = dataRef.current.tasks.find((t) => t.id === id);
+    if (!task || task.completed) return false;
+    if (midBreaksLeft(task) <= 0) {
+      toast("Ca này đã dùng hết lượt nghỉ giữa buổi rồi 💪", { id: "mid-break" });
+      return false;
+    }
+    const remaining = Math.max(1, Math.ceil((cur.endAt - Date.now()) / 1000));
+    // Not an interruption: the planned break doesn't break the unbroken streak.
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) =>
+        t.id === id ? { ...t, remainingSeconds: remaining, midBreaks: (t.midBreaks ?? 0) + 1 } : t,
+      ),
+    }));
+    timerRef.current = null;
+    setTimer(null);
+    startBreak(MID_BREAK_MINUTES, Date.now(), id);
+    const left = midBreaksLeft({ ...task, midBreaks: (task.midBreaks ?? 0) + 1 });
+    toast(`☕ Nghỉ giữa buổi ${MID_BREAK_MINUTES} phút — hết giờ đồng hồ học tự chạy tiếp.`, {
+      id: "mid-break",
+      description: left > 0 ? `Ca này còn ${left} lượt nghỉ.` : "Đây là lượt nghỉ cuối của ca này.",
+      duration: 5000,
+    });
+    return true;
+  };
+
   const startTimer = (id: string) => {
     const task = dataRef.current.tasks.find((t) => t.id === id);
     if (!task || task.completed || task.rewardClaimed || task.minutes <= 0) return;
@@ -966,6 +998,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         pauseTimer,
         resetTimer,
         adjustTimer,
+        takeMidBreak,
         finish,
         drinkWater,
         spin,

@@ -129,3 +129,35 @@ export function conflicts(grid: Grid): Set<number> {
 export function isSolved(grid: Grid, solution: Grid): boolean {
   return grid.every((v, i) => v === solution[i]);
 }
+
+/** Pencil marks: for each cell, the candidate numbers the player wrote down. */
+export type Notes = number[][];
+
+export const emptyNotes = (): Notes => Array.from({ length: 81 }, () => []);
+
+export function normalizeNotes(raw: unknown): Notes {
+  if (!Array.isArray(raw) || raw.length !== 81) return emptyNotes();
+  return raw.map((c) =>
+    Array.isArray(c)
+      ? [...new Set(c.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 9))].sort()
+      : [],
+  );
+}
+
+/** Adds or removes candidate `n` in cell `i`. */
+export function toggleNote(notes: Notes, i: number, n: number): Notes {
+  const cur = notes[i] ?? [];
+  const next = [...notes];
+  next[i] = cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort();
+  return next;
+}
+
+/** After `n` is placed in cell `i`: clear that cell's marks and `n` from its peers. */
+export function clearNotesAfterPlace(notes: Notes, i: number, n: number): Notes {
+  const next = [...notes];
+  next[i] = [];
+  for (const p of PEERS[i]!) {
+    if (next[p]!.includes(n)) next[p] = next[p]!.filter((x) => x !== n);
+  }
+  return next;
+}

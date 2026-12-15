@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { AmbientControl } from "./AmbientControl";
 import { SecretManifestoModal } from "./SecretManifestoModal";
 import { PetHoldRing } from "./PetHoldRing";
+import { MidBreakButton } from "./MidBreakButton";
 import { usePetHoldTrigger } from "@/lib/tracker/usePetHoldTrigger";
 
 /** Fired by the ⛶ button on a running task row (and nothing else — keep it user-initiated). */
@@ -443,7 +444,7 @@ export function TimerFullscreen() {
       </main>
 
       {/* ================= BOTTOM ACTION BAR ================= */}
-      <footer className="relative z-20 flex w-full items-center justify-center gap-3 p-6 sm:pb-8">
+      <footer className="relative z-20 flex w-full flex-wrap items-center justify-center gap-3 p-6 sm:pb-8">
         <Button
           size="lg"
           onClick={() => {
@@ -466,6 +467,14 @@ export function TimerFullscreen() {
             </>
           )}
         </Button>
+
+        {running && (
+          <MidBreakButton
+            task={task}
+            size="lg"
+            className="h-13 gap-2 rounded-full border-white/15 bg-white/5 px-6 text-white/90 hover:border-amber-400/40 hover:bg-amber-500/15 hover:text-amber-200"
+          />
+        )}
 
         <Button
           size="lg"

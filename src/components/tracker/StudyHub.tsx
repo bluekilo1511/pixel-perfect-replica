@@ -23,7 +23,9 @@ import { TomorrowPrepCard } from "./TomorrowPrepCard";
 import { StudyTab } from "./StudyTab";
 import { requestTimerFullscreen } from "./TimerFullscreen";
 import { DateInputVN } from "./DateInputVN";
-import { Flame, Maximize2, Pause, Pin, Plus, Sparkles } from "lucide-react";
+import { MidBreakButton } from "./MidBreakButton";
+import { mergeStudyTasks, mergeSuggestions } from "@/lib/tracker/studySessions";
+import { Flame, Link2, Maximize2, Pause, Pin, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -69,6 +71,8 @@ function StudyTasks() {
   const [examId, setExamId] = useState("");
   const [targetDate, setTargetDate] = useState(today);
   const [viewDate, setViewDate] = useState(today);
+  const [mergeMode, setMergeMode] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
 
   const subjectOptions = data.subjects.length ? data.subjects : COMMON_SUBJECTS;
   const upcoming = upcomingExams(data.exams, today);
@@ -82,6 +86,38 @@ function StudyTasks() {
   const done = shown.filter((t) => t.completed);
 
   const runningTask = timer ? data.tasks.find((t) => t.id === timer.taskId) : null;
+
+  const mergeable = shown.filter((t) => t.minutes > 0);
+  const suggestions = mergeSuggestions(mergeable);
+  const pickedTasks = picked
+    .map((id) => mergeable.find((t) => t.id === id))
+    .filter((t): t is (typeof shown)[number] => !!t);
+  const firstPicked = pickedTasks[0];
+
+  const closeMerge = () => {
+    setMergeMode(false);
+    setPicked([]);
+  };
+
+  const togglePick = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const doMerge = (ids: string[]) => {
+    const r = mergeStudyTasks(data, ids, timer?.taskId ?? null);
+    if (!r.ok) {
+      toast.error(r.error);
+      return;
+    }
+    const merged = r.data.tasks.find((t) => t.id === r.mergedId);
+    update((d) => {
+      const again = mergeStudyTasks(d, ids, timer?.taskId ?? null);
+      return again.ok ? again.data : d;
+    });
+    toast.success(`🔗 Đã gộp ${ids.length} ca thành một`, {
+      description: merged ? `${merged.title} · ${merged.minutes} phút` : undefined,
+    });
+    closeMerge();
+  };
 
   const dayLabel = (d: string) =>
     d === today ? "Hôm nay" : d === tomorrow ? "Ngày mai" : formatDateVN(d);
@@ -146,13 +182,14 @@ function StudyTasks() {
               <h3 className="truncate text-base font-bold">{runningTask.title}</h3>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="rounded-xl border border-primary/30 bg-background/80 px-3 py-1 font-mono text-2xl font-black text-primary">
               {fmt(timer.remaining)}
             </span>
             <Button size="sm" variant="outline" onClick={pauseTimer} className="gap-1.5">
               <Pause className="h-4 w-4" /> Tạm dừng
             </Button>
+            <MidBreakButton task={runningTask} className="gap-1.5" />
             <Button
               size="sm"
               variant="outline"
@@ -349,14 +386,111 @@ function StudyTasks() {
                 </span>
               )}
             </div>
-            {viewDate === today && (
-              <Button size="sm" variant="outline" className="text-xs" onClick={loadPersonal}>
-                ⚡ Nạp lịch riêng hôm nay
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {mergeable.length >= 2 && (
+                <Button
+                  size="sm"
+                  variant={mergeMode ? "default" : "outline"}
+                  className="gap-1 text-xs"
+                  onClick={() => (mergeMode ? closeMerge() : setMergeMode(true))}
+                  title="Gộp các ca học lỡ tạo riêng (VD: 2 bài Hóa) thành một ca"
+                >
+                  <Link2 className="h-3.5 w-3.5" /> {mergeMode ? "Xong gộp" : "Gộp ca"}
+                </Button>
+              )}
+              {viewDate === today && !mergeMode && (
+                <Button size="sm" variant="outline" className="text-xs" onClick={loadPersonal}>
+                  ⚡ Nạp lịch riêng hôm nay
+                </Button>
+              )}
+            </div>
           </div>
 
-          <ul className="space-y-2">
+          {mergeMode && (
+            <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-3">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Tick các ca muốn gộp. Ca tick đầu tiên được giữ lại; số phút, thời gian đã học, bước
+                nhỏ và ghi chú được cộng dồn. Chỉ gộp được các ca cùng là chưa xong hoặc cùng đã
+                xong.
+              </p>
+              {suggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestions.map((g) => (
+                    <button
+                      key={g.ids.join()}
+                      type="button"
+                      onClick={() => setPicked(g.ids)}
+                      className="rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/25"
+                    >
+                      ✨ {g.ids.length} ca {g.subject}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <ul className="space-y-1.5">
+                {mergeable.map((t) => {
+                  const on = picked.includes(t.id);
+                  const isRunning = timer?.taskId === t.id;
+                  const blocked =
+                    !on && (isRunning || (!!firstPicked && firstPicked.completed !== t.completed));
+                  const order = picked.indexOf(t.id);
+                  return (
+                    <li key={t.id}>
+                      <label
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition ${
+                          on ? "border-primary bg-primary/10" : "border-border bg-card"
+                        } ${blocked ? "cursor-not-allowed opacity-45" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          disabled={blocked}
+                          onChange={() => togglePick(t.id)}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {t.completed ? "✓ " : ""}
+                            {t.title}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {t.subject ?? "Chung"} · {t.minutes}p
+                            {isRunning ? " · đang chạy, tạm dừng để gộp" : ""}
+                          </span>
+                        </span>
+                        {order === 0 && (
+                          <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                            Giữ
+                          </span>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {pickedTasks.length >= 2
+                    ? `→ 1 ca ${pickedTasks.reduce((n, t) => n + t.minutes, 0)} phút`
+                    : "Chọn ít nhất 2 ca"}
+                </span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" onClick={closeMerge}>
+                    Hủy
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={pickedTasks.length < 2}
+                    onClick={() => doMerge(pickedTasks.map((t) => t.id))}
+                    className="gap-1"
+                  >
+                    <Link2 className="h-3.5 w-3.5" /> Gộp {pickedTasks.length || ""} ca
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <ul className={`space-y-2 ${mergeMode ? "hidden" : ""}`}>
             {open.map((t) => (
               <TaskRow key={t.id} task={t} />
             ))}
@@ -366,7 +500,7 @@ function StudyTasks() {
               </p>
             )}
           </ul>
-          {done.length > 0 && (
+          {done.length > 0 && !mergeMode && (
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">
                 ✓ Đã xong ({done.length})

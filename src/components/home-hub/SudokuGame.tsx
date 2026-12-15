@@ -8,14 +8,25 @@ import {
   type Difficulty,
 } from "@/lib/home-hub/sudoku";
 import { MAX_MISTAKES, useSudoku } from "./useSudoku";
+import { liveStreak, localDay } from "@/lib/home-hub/sudokuStats";
 
 const fmt = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 /** Playable 9×9 Sudoku: click or arrow keys to select, 1–9 to fill, Backspace to erase. */
 export function SudokuGame({ active }: { active: boolean }) {
-  const { game, lost, newGame, restart, input, hint } = useSudoku(active);
+  const { game, lost, stats, newGame, restart, input, note, hint } = useSudoku(active);
   const [sel, setSel] = useState<number | null>(null);
+  const [noteMode, setNoteMode] = useState(false);
+  const streak = liveStreak(stats, localDay());
+  const playedToday = stats.lastPlayed === localDay();
+  const best = stats.bestTimes[game.difficulty];
+  /** A digit goes in as a pencil mark in note mode (or with Shift held). */
+  const press = (n: number, asNote = noteMode) => {
+    if (sel === null) return;
+    if (asNote && game.grid[sel] === 0) note(sel, n);
+    else input(sel, n);
+  };
   const bad = useMemo(() => conflicts(game.grid), [game.grid]);
   const selVal = sel !== null ? game.grid[sel] : 0;
 
@@ -32,8 +43,16 @@ export function SudokuGame({ active }: { active: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (/^[1-9]$/.test(e.key) && sel !== null) {
-        input(sel, Number(e.key));
+      const digit = /^Digit[1-9]$/.test(e.code)
+        ? Number(e.code.slice(5))
+        : /^[1-9]$/.test(e.key)
+          ? Number(e.key)
+          : 0;
+      if (digit && sel !== null) {
+        press(digit, noteMode || e.shiftKey);
+        e.preventDefault();
+      } else if (e.key === "n" || e.key === "N") {
+        setNoteMode((m) => !m);
         e.preventDefault();
       } else if ((e.key === "Backspace" || e.key === "Delete" || e.key === "0") && sel !== null) {
         input(sel, 0);
@@ -56,11 +75,13 @@ export function SudokuGame({ active }: { active: boolean }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, sel, input]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, sel, input, note, noteMode, game.grid]);
 
   const startNew = (d: Difficulty) => {
     newGame(d);
     setSel(null);
+    setNoteMode(false);
   };
 
   return (
@@ -85,7 +106,13 @@ export function SudokuGame({ active }: { active: boolean }) {
                 key={i}
                 type="button"
                 role="gridcell"
-                aria-label={`Hàng ${r + 1}, cột ${c + 1}${v ? `, số ${v}` : ", trống"}`}
+                aria-label={`Hàng ${r + 1}, cột ${c + 1}${
+                  v
+                    ? `, số ${v}`
+                    : game.notes[i]?.length
+                      ? `, ghi chú ${game.notes[i]!.join(" ")}`
+                      : ", trống"
+                }`}
                 onClick={() => setSel(i)}
                 className={[
                   "grid place-items-center text-base font-semibold tabular-nums transition-colors sm:text-xl",
@@ -105,7 +132,24 @@ export function SudokuGame({ active }: { active: boolean }) {
                   given ? "text-foreground" : wrong ? "text-destructive" : "text-primary",
                 ].join(" ")}
               >
-                {v || ""}
+                {v ? (
+                  v
+                ) : game.notes[i]?.length ? (
+                  <span className="grid h-full w-full grid-cols-3 grid-rows-3 p-[1px] text-[8px] font-medium leading-none text-muted-foreground sm:text-[10px]">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                      <span
+                        key={n}
+                        className={`grid place-items-center ${
+                          selVal === n ? "font-bold text-primary" : ""
+                        }`}
+                      >
+                        {game.notes[i]!.includes(n) ? n : ""}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  ""
+                )}
               </button>
             );
           })}
@@ -118,6 +162,22 @@ export function SudokuGame({ active }: { active: boolean }) {
           <Stat label="Lỗi" value={`${game.mistakes}/${MAX_MISTAKES}`} danger={game.mistakes > 0} />
           <Stat label="Mức" value={DIFFICULTY_LABEL[game.difficulty]} />
         </div>
+
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${
+            playedToday ? "bg-amber-500/15" : "bg-muted/60"
+          }`}
+          title={`Kỷ lục ${stats.best} ngày · đã chơi ${stats.daysPlayed} ngày · thắng ${stats.wins} ván`}
+        >
+          <span className="font-semibold">🔥 {streak} ngày liên tiếp</span>
+          <span className="text-muted-foreground">
+            {playedToday ? "Hôm nay ✓" : streak > 0 ? "Chơi để giữ chuỗi" : "Chơi để bắt đầu"}
+          </span>
+        </div>
+        <p className="-mt-1.5 text-[11px] text-muted-foreground">
+          Kỷ lục {stats.best} ngày · thắng {stats.wins} ván
+          {best ? ` · nhanh nhất ${DIFFICULTY_LABEL[game.difficulty]} ${fmt(best)}` : ""}
+        </p>
 
         {(game.won || lost) && (
           <div
@@ -137,8 +197,12 @@ export function SudokuGame({ active }: { active: boolean }) {
               key={n}
               type="button"
               disabled={sel === null || counts[n]! >= 9 || game.won || lost}
-              onClick={() => sel !== null && input(sel, n)}
-              className="relative aspect-square rounded-xl border border-border bg-background text-lg font-bold text-primary transition hover:bg-primary/10 disabled:opacity-35"
+              onClick={() => press(n)}
+              className={`relative aspect-square rounded-xl border bg-background text-lg font-bold transition hover:bg-primary/10 disabled:opacity-35 ${
+                noteMode
+                  ? "border-amber-400/60 text-amber-600 dark:text-amber-300"
+                  : "border-border text-primary"
+              }`}
             >
               {n}
               <span className="absolute bottom-0.5 right-1 text-[9px] font-normal text-muted-foreground">
@@ -157,7 +221,21 @@ export function SudokuGame({ active }: { active: boolean }) {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => setNoteMode((m) => !m)}
+            disabled={game.won || lost}
+            aria-pressed={noteMode}
+            title="Ghi chú (phím N, hoặc giữ Shift khi gõ số)"
+            className={`whitespace-nowrap rounded-xl border px-1 py-2 text-xs font-medium disabled:opacity-40 ${
+              noteMode
+                ? "border-amber-400 bg-amber-500/15 text-amber-700 dark:text-amber-200"
+                : "border-border hover:bg-muted"
+            }`}
+          >
+            ✏️ Ghi chú{noteMode ? ": Bật" : ""}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -165,7 +243,7 @@ export function SudokuGame({ active }: { active: boolean }) {
               if (t !== null) setSel(t);
             }}
             disabled={game.won || lost}
-            className="rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40"
+            className="whitespace-nowrap rounded-xl border border-border px-1 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40"
           >
             💡 Gợi ý
           </button>
@@ -175,7 +253,7 @@ export function SudokuGame({ active }: { active: boolean }) {
               restart();
               setSel(null);
             }}
-            className="rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+            className="whitespace-nowrap rounded-xl border border-border px-1 py-2 text-xs font-medium hover:bg-muted"
           >
             ↺ Chơi lại
           </button>
@@ -197,7 +275,7 @@ export function SudokuGame({ active }: { active: boolean }) {
           </div>
         </div>
         <p className="hidden text-[11px] text-muted-foreground md:block">
-          Phím 1–9 để điền, ← ↑ → ↓ để di chuyển, Backspace để xóa.
+          Phím 1–9 để điền, N bật ghi chú (hoặc Shift + số), ← ↑ → ↓ để di chuyển, Backspace để xóa.
         </p>
       </div>
     </div>

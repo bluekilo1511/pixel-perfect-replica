@@ -71,6 +71,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInputVN } from "./DateInputVN";
 import { requestTimerFullscreen } from "./TimerFullscreen";
+import { MidBreakButton } from "./MidBreakButton";
 
 const fmt = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -473,6 +474,9 @@ export function TaskRow({ task }: { task: Task }) {
                 <Button size="sm" variant="secondary" onClick={pauseTimer} title="Tạm dừng đồng hồ">
                   ⏸ Dừng
                 </Button>
+                {!isChoreTask(task) && (
+                  <MidBreakButton task={task} variant="secondary" compact className="gap-1" />
+                )}
                 <Button
                   size="sm"
                   data-ocean

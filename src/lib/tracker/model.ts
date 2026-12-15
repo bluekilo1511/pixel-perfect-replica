@@ -244,6 +244,7 @@ export interface Task {
   subject?: string; // study subject tag (from data.subjects) used by the per-subject chart
   remindAt?: string; // "HH:MM" — same-day reminder time; the app pings when it passes
   interruptions?: number; // pauses / tab-escapes during this task's running timer
+  midBreaks?: number; // short mid-session breaks already taken (see studySessions.ts)
   emoji?: string; // custom icon (e.g. 🧘) shown instead of the kind emoji
   priority?: PriorityLevel;
   eisenhower?: EisenhowerQuadrant;
@@ -791,6 +792,10 @@ export function migrate(raw: unknown): AppData {
             }))
         : undefined,
       notes: typeof t.notes === "string" ? t.notes.slice(0, 2000) : undefined,
+      midBreaks:
+        !isCompleted && typeof t.midBreaks === "number" && t.midBreaks > 0
+          ? Math.min(5, Math.floor(t.midBreaks))
+          : undefined,
       createdAt: t.createdAt ?? new Date().toISOString(),
     };
   });
@@ -2083,7 +2088,7 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
         .map((t) => {
           if (!keep.has(t.id)) return t;
           const restoredMinutes = t.plannedMinutes ?? t.minutes;
-          const { plannedMinutes: _pm, ...rest } = t;
+          const { plannedMinutes: _pm, midBreaks: _mb, ...rest } = t;
           return {
             ...rest,
             date: today,
