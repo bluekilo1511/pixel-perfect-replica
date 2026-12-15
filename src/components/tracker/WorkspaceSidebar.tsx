@@ -37,6 +37,7 @@ interface Props {
   onTabChange: (tab: WorkspaceTab) => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  onGoHome?: (() => void) | undefined;
 }
 
 interface NavItem {
@@ -47,7 +48,13 @@ interface NavItem {
   subItems?: { id: WorkspaceTab; label: string; icon: string }[];
 }
 
-export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleCollapsed }: Props) {
+export function WorkspaceSidebar({
+  currentTab,
+  onTabChange,
+  collapsed,
+  onToggleCollapsed,
+  onGoHome,
+}: Props) {
   const { data, update, status, fileName } = useTracker();
   const fileRef = useRef<HTMLInputElement>(null);
   const today = dateStr();
@@ -272,6 +279,20 @@ export function WorkspaceSidebar({ currentTab, onTabChange, collapsed, onToggleC
 
       {/* Navigation Groups */}
       <div className={`flex-1 space-y-4 overflow-y-auto ${collapsed ? "px-1.5 py-2.5" : "p-2.5"}`}>
+        {onGoHome && (
+          <button
+            type="button"
+            onClick={onGoHome}
+            className={`flex w-full items-center rounded-xl border border-primary/25 bg-primary/8 text-xs font-semibold text-primary transition hover:bg-primary/15 ${
+              collapsed ? "justify-center px-0 py-2.5" : "gap-2.5 px-2.5 py-2"
+            }`}
+            title="Về Home Hub"
+            aria-label="Về Home Hub"
+          >
+            <span className="text-base">🏠</span>
+            {!collapsed && <span>Về Home Hub</span>}
+          </button>
+        )}
         {GROUPS.map((group, gIdx) => (
           <div key={gIdx} className="space-y-1">
             {!collapsed && (

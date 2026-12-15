@@ -21,6 +21,7 @@ import { EvolutionFx } from "@/components/tracker/EvolutionFx";
 import { KeyboardShortcuts } from "@/components/tracker/KeyboardShortcuts";
 import { CommandPalette } from "@/components/tracker/CommandPalette";
 import { TabsContent } from "@/components/ui/tabs";
+import { HomeHub } from "@/components/home-hub/HomeHub";
 import { WorkspaceLayout } from "@/components/tracker/WorkspaceLayout";
 import { ConstellationTabs } from "@/components/tracker/ConstellationTabs";
 import { BackupReminder } from "@/components/tracker/BackupReminder";
@@ -93,12 +94,36 @@ function AppInner() {
     document.documentElement.classList.toggle("fx-lite", data.settings.batterySaver === true);
   }, [data.settings.themeMode, data.settings.batterySaver, band]);
   if (!ready) return <Welcome />;
+  return <AppShell />;
+}
+
+/**
+ * Opens on the Home Hub. The workspace stays mounted underneath (hidden) so timers,
+ * the pet Pomodoro and shortcut listeners keep running while the hub is shown.
+ */
+function AppShell() {
+  const [view, setView] = useState<"hub" | "workspace">("hub");
+  useEffect(() => {
+    // Shortcuts (Ctrl+K, 1–7) and "open task" events jump into the workspace.
+    const toWorkspace = () => setView("workspace");
+    window.addEventListener("ppr:goto-tab", toWorkspace);
+    window.addEventListener("ppr:select-task", toWorkspace);
+    return () => {
+      window.removeEventListener("ppr:goto-tab", toWorkspace);
+      window.removeEventListener("ppr:select-task", toWorkspace);
+    };
+  }, []);
   return (
     <main className="flex h-screen w-screen flex-col overflow-hidden p-0 m-0 bg-background text-foreground">
       <BackupReminder />
       <QuickAdd />
       <TaskReminders />
-      <WorkspaceLayout />
+      <div className={view === "hub" ? "min-h-0 w-full flex-1" : "hidden"}>
+        <HomeHub onOpenWorkspace={() => setView("workspace")} />
+      </div>
+      <div className={view === "workspace" ? "contents" : "hidden"}>
+        <WorkspaceLayout onGoHome={() => setView("hub")} />
+      </div>
       <LevelUpOverlay />
       <TimerFullscreen />
       <BreakBanner />

@@ -82,7 +82,7 @@ const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string; desc?: st
 
 const ALL_TABS = Object.keys(VIEW_TITLES) as WorkspaceTab[];
 
-export function WorkspaceLayout() {
+export function WorkspaceLayout({ onGoHome }: { onGoHome?: () => void } = {}) {
   const { data } = useTracker();
   const [currentTab, setCurrentTab] = useState<WorkspaceTab>("today");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -126,6 +126,7 @@ export function WorkspaceLayout() {
         onTabChange={setCurrentTab}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+        onGoHome={onGoHome}
       />
 
       {/* 2. Middle Work Area Pane */}
