@@ -28,6 +28,7 @@ import {
 } from "./gamify";
 import { defaultMarket, type MarketState } from "./market";
 import { defaultKingdom, normalizeKingdom, type KingdomState } from "./kingdom";
+import { defaultFishDay, normalizeFishDay, normalizeFishDex, type FishDayState } from "./fishing";
 import {
   normalizeSubjectCombos,
   removeSubjectFromCombos,
@@ -445,6 +446,8 @@ export interface AppData {
   shootingStar: ShootingStarState; // nav-sky shooting star catches today (see shootingStar.ts)
   kingdom?: KingdomState; // purchased building upgrade bonuses (see kingdom.ts)
   fishCaught?: number; // lifetime fish caught — feeds the Fishing Spot building level
+  fishDay?: FishDayState; // today's fishing counters + claimed quests (see fishing.ts)
+  fishDex?: Record<string, number>; // fish name -> times caught (collection log)
   ownerName?: string; // display name in the header, editable
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
@@ -597,6 +600,8 @@ export function defaultData(): AppData {
     shootingStar: defaultShootingStar(),
     kingdom: defaultKingdom(),
     fishCaught: 0,
+    fishDay: defaultFishDay(),
+    fishDex: {},
     workouts: [],
     workoutRoutines: [],
     meditations: [],
@@ -997,6 +1002,8 @@ export function migrate(raw: unknown): AppData {
     market: normalizeMarket(r.market),
     kingdom: normalizeKingdom(r.kingdom),
     fishCaught: Math.max(0, Math.round(num(r.fishCaught, 0))),
+    fishDay: normalizeFishDay(r.fishDay),
+    fishDex: normalizeFishDex(r.fishDex),
     subjects: Array.isArray(r.subjects)
       ? [
           ...new Set(

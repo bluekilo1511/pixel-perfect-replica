@@ -2,21 +2,35 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import { useTracker } from "@/lib/tracker/store";
+import { useStickyState } from "@/lib/useStickyState";
+import { dateStr } from "@/lib/tracker/model";
 import {
   biteDelay,
   canCast,
   CAST_COOLDOWN_MS,
+  claimFishQuests,
+  dailyFishQuests,
+  EVENT_META,
   feedCatch,
+  fishingDayFor,
+  fishDayState,
+  fishQuestProgress,
+  FISHING_ZONES,
   FISH_TABLE,
+  landedCatch,
   pickCatch,
   RARITY_META,
   sellCatch,
   sellValue,
+  WEATHER_META,
+  zoneById,
+  zoneUnlocked,
+  type FishingZoneId,
   type FishSpec,
 } from "@/lib/tracker/fishing";
 import { MATERIALS } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
-import { Fish, Waves, Coins, Drumstick, Trophy } from "lucide-react";
+import { Fish, Waves, Coins, Drumstick, Trophy, Lock, ScrollText } from "lucide-react";
 
 /**
  * "Đầm Câu Cá" — a cozy pond where the pet fishes alongside you. Cast → wait
@@ -40,6 +54,14 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   });
   const [casts, setCasts] = useState(0);
   const [cooldownLeft, setCooldownLeft] = useState(0);
+  const [zone, setZone] = useStickyState<FishingZoneId>("ppr:fish-zone", "pond");
+  const [showDex, setShowDex] = useState(false);
+  const day = fishingDayFor(dateStr());
+  const zoneDef = zoneById(zone);
+  const locked = !zoneUnlocked(data, zone);
+  const coinMult = day.event ? EVENT_META[day.event].coinMult : 1;
+  const quests = dailyFishQuests(dateStr());
+  const dayState = fishDayState(data);
   useEffect(() => {
     try {
       sessionStorage.setItem("ppr-fishing-bucket", JSON.stringify(bucket));
@@ -66,16 +88,27 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
 
   const cast = () => {
     const now = Date.now();
-    if (!canCast(lastCastAt.current, now) || phase === "waiting") return;
+    if (!canCast(lastCastAt.current, now) || phase === "waiting" || locked) return;
     lastCastAt.current = now;
     setCasts((c) => c + 1);
     setPhase("waiting");
     setCatchFish(null);
     setCooldownLeft(Math.ceil(CAST_COOLDOWN_MS / 1000));
     biteTimer.current = window.setTimeout(() => {
-      const fish = pickCatch();
+      const fish = pickCatch(Math.random, { zone, day });
       setCatchFish(fish);
       setPhase("caught");
+      // Ghi nhận cá vào tiến trình ngày + bộ sưu tập + nhận thưởng quest nếu vừa đủ
+      update((d) => {
+        const landed = landedCatch(d, fish);
+        const c = claimFishQuests(landed);
+        if (c.claimed.length) {
+          toast.success(
+            `📋 Nhiệm vụ xong: ${c.claimed.map((q) => q.desc).join(" · ")} (+${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺)`,
+          );
+        }
+        return c.data;
+      });
       if (fish.rarity === "legendary" || fish.rarity === "epic") {
         try {
           void confetti({
@@ -105,24 +138,35 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
 
   const handleSellAll = () => {
     if (!bucket.length) return;
-    const coins = sellValue(bucket);
-    update((d) => sellCatch(d, bucket));
-    toast.success(`💰 Bán ${bucket.length} con cá được +${coins} 😺!`);
+    const coins = sellValue(bucket, coinMult);
+    let questNote = "";
+    update((d) => {
+      const sold = sellCatch(d, bucket, { coinMult });
+      const c = claimFishQuests(sold);
+      if (c.claimed.length)
+        questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
+      return c.data;
+    });
+    toast.success(`💰 Bán ${bucket.length} con cá được +${coins} 😺${questNote}!`);
     setBucket([]);
   };
 
   const handleFeed = (fish: FishSpec) => {
     let evolved = false;
+    let questNote = "";
     update((d) => {
       const r = feedCatch(d, fish);
       evolved = r.evolved;
-      return r.data;
+      const c = claimFishQuests(r.data);
+      if (c.claimed.length)
+        questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
+      return c.data;
     });
     setBucket((b) => b.filter((f) => f !== fish));
     toast.success(
-      evolved
+      (evolved
         ? `🐾 Pet ăn ${fish.emoji} ${fish.name} và TIẾN HÓA! ✨`
-        : `🐾 Pet ăn ${fish.emoji} ${fish.name} — no và vui hơn!`,
+        : `🐾 Pet ăn ${fish.emoji} ${fish.name} — no và vui hơn!`) + questNote,
     );
   };
 
@@ -157,9 +201,26 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                 <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-200">
                   Kingdom
                 </span>
+                <span
+                  className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-semibold"
+                  title={WEATHER_META[day.weather].desc}
+                >
+                  {WEATHER_META[day.weather].emoji} {WEATHER_META[day.weather].name}
+                </span>
+                {day.event && (
+                  <span
+                    className="animate-pulse rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                    title={EVENT_META[day.event].desc}
+                  >
+                    {EVENT_META[day.event].emoji} EVENT: {EVENT_META[day.event].name}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-sky-950/70 dark:text-sky-200/60">
-                Câu cá cùng pet — bán lấy 😺 hoặc cho pet ăn no & lên cấp!
+                {zoneDef.emoji} {zoneDef.name} — {zoneDef.desc}
+                {day.event
+                  ? ` · ${EVENT_META[day.event].desc}`
+                  : ` · ${WEATHER_META[day.weather].desc}`}
               </p>
             </div>
           </div>
@@ -169,10 +230,105 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               className="rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 hover:from-amber-400 hover:to-orange-400"
             >
               <Coins className="mr-1.5 h-3.5 w-3.5" />
-              Bán tất cả ({bucket.length}) +{sellValue(bucket)} 😺
+              Bán tất cả ({bucket.length}) +{sellValue(bucket, coinMult)} 😺
+              {coinMult > 1 ? " ✨" : ""}
             </Button>
           )}
         </div>
+
+        {/* Zone tabs + nhiệm vụ ngày */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {FISHING_ZONES.map((z) => {
+            const isLocked = !zoneUnlocked(data, z.id);
+            const active = zone === z.id;
+            return (
+              <button
+                key={z.id}
+                type="button"
+                disabled={isLocked}
+                onClick={() => setZone(z.id)}
+                title={
+                  isLocked
+                    ? `Mở khóa: câu ${z.unlockFish} con (hiện ${data.fishCaught ?? 0})`
+                    : z.desc
+                }
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                  active
+                    ? "border-sky-400 bg-sky-500/20 text-sky-800 dark:text-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.3)]"
+                    : isLocked
+                      ? "border-white/10 bg-white/5 text-slate-400 opacity-60 cursor-not-allowed"
+                      : "border-white/15 bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-white/20"
+                }`}
+              >
+                <span>{z.emoji}</span>
+                {z.name}
+                {isLocked && <Lock className="h-3 w-3" />}
+              </button>
+            );
+          })}
+          <div className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
+          {quests.map((q) => {
+            const prog = Math.min(fishQuestProgress(dayState, q), q.target);
+            const done = dayState.claimed.includes(q.id);
+            return (
+              <div
+                key={q.id}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  done
+                    ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                    : "border-amber-400/30 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                }`}
+                title={`${q.desc} — thưởng ${q.reward} 😺`}
+              >
+                <span>{done ? "✅" : q.icon}</span>
+                <span className="max-w-28 truncate">
+                  {prog}/{q.target}
+                </span>
+                {done && (
+                  <span className="text-emerald-600 dark:text-emerald-400">+{q.reward}</span>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowDex((s) => !s)}
+            className="ml-auto flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-500/20"
+          >
+            <ScrollText className="h-3.5 w-3.5" />
+            Bộ sưu tập {Object.keys(data.fishDex ?? {}).length}/{FISH_TABLE.length}
+          </button>
+        </div>
+
+        {/* Bộ sưu tập cá */}
+        {showDex && (
+          <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl border border-purple-400/20 bg-purple-500/5 p-3 sm:grid-cols-3 lg:grid-cols-5">
+            {FISH_TABLE.map((f) => {
+              const count = data.fishDex?.[f.name] ?? 0;
+              const caught = count > 0;
+              return (
+                <div
+                  key={f.name}
+                  className={`flex items-center gap-2 rounded-xl border p-2 ${
+                    caught
+                      ? `${RARITY_META[f.rarity].ring} bg-white/60 dark:bg-white/[0.04]`
+                      : "border-white/10 bg-white/5 opacity-60"
+                  }`}
+                >
+                  <span className="text-2xl">{caught ? f.emoji : "❓"}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold">{caught ? f.name : "Chưa gặp"}</p>
+                    <p
+                      className={`text-[10px] font-semibold ${caught ? RARITY_META[f.rarity].text : "text-slate-500"}`}
+                    >
+                      {caught ? `${RARITY_META[f.rarity].label} · ×${count}` : f.coins + " 😺"}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
           {/* Pond scene */}
@@ -193,6 +349,23 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
             <span className="absolute top-4 left-6 text-sm opacity-70" aria-hidden>
               ☁️
             </span>
+            {/* thời tiết trong ngày */}
+            <span
+              className="absolute top-3 left-1/2 -translate-x-1/2 text-3xl drop-shadow"
+              title={WEATHER_META[day.weather].name}
+              aria-label={WEATHER_META[day.weather].name}
+            >
+              {WEATHER_META[day.weather].emoji}
+            </span>
+            {day.event && (
+              <span
+                className="absolute top-3 right-10 animate-pulse text-lg"
+                title={EVENT_META[day.event].name}
+                aria-hidden
+              >
+                {EVENT_META[day.event].emoji}
+              </span>
+            )}
             <span className="absolute top-8 right-10 text-sm opacity-60" aria-hidden>
               ☁️
             </span>
@@ -270,14 +443,16 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                 size="lg"
                 className="h-12 flex-1 rounded-2xl text-sm font-bold"
                 onClick={cast}
-                disabled={phase === "waiting" || cooldownLeft > 0}
+                disabled={phase === "waiting" || cooldownLeft > 0 || locked}
               >
                 <Waves className="mr-2 h-4 w-4" />
                 {phase === "waiting"
                   ? "Đợi cá cắn…"
-                  : cooldownLeft > 0
-                    ? `Câu lại sau ${cooldownLeft}s`
-                    : "🎣 Câu cá"}
+                  : locked
+                    ? `🔒 ${zoneDef.name} — cần ${zoneDef.unlockFish} cá`
+                    : cooldownLeft > 0
+                      ? `Câu lại sau ${cooldownLeft}s`
+                      : `🎣 Câu cá — ${zoneDef.name}`}
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
