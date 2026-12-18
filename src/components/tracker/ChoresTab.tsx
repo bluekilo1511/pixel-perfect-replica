@@ -13,7 +13,7 @@ import { TaskRow } from "./TodayPanel";
 import { DateInputVN } from "./DateInputVN";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sparkles, Plus, Pin, Coffee } from "lucide-react";
+import { Sparkles, Plus, Pin, Coffee, Pencil, Flame } from "lucide-react";
 import { toast } from "sonner";
 
 // minutes = 0 → chỉ cần tick xong, không bấm giờ.
@@ -43,6 +43,8 @@ export const ChoresTab: React.FC = () => {
   // Phần lớn việc vặt chỉ cần tick xong → mặc định không bấm giờ.
   const [timed, setTimed] = useState(false);
   const [pinned, setPinned] = useState(false);
+  // null = lặp mỗi ngày; number = bitmask theo getDay() (CN=1, T2=2, …, T7=64)
+  const [repeatMask, setRepeatMask] = useState<number | null>(null);
   const [priority, setPriority] = useState<PriorityLevel>("p2");
   const [remindAt, setRemindAt] = useState("");
   const [targetDate, setTargetDate] = useState(today);
@@ -58,6 +60,26 @@ export const ChoresTab: React.FC = () => {
   const dayLabel = (d: string) =>
     d === today ? "Hôm nay" : d === tomorrow ? "Ngày mai" : formatDateVN(d);
 
+  // Chuỗi ngày liên tiếp dọn xong hết việc vặt (tính tới hôm qua nếu hôm nay chưa xong).
+  const choresOn = (d: string) => data.tasks.filter((t) => t.date === d && isChoreTask(t));
+  const dayAllDone = (d: string) => {
+    const c = choresOn(d);
+    return c.length > 0 && c.every((t) => t.completed);
+  };
+  const choreStreak = (() => {
+    let d = dayAllDone(today) ? today : shiftDate(today, -1);
+    let n = 0;
+    while (dayAllDone(d)) {
+      n++;
+      d = shiftDate(d, -1);
+    }
+    return n;
+  })();
+
+  const todayDone = todayChores.filter((t) => t.completed).length;
+  const todayTotal = todayChores.length;
+  const todayPct = todayTotal ? Math.round((todayDone / todayTotal) * 100) : 0;
+
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     const name = title.trim();
@@ -65,19 +87,43 @@ export const ChoresTab: React.FC = () => {
       toast.error("Nhập tên việc cần làm đã nhé!");
       return;
     }
-    const task = makeTask(name, "custom", timed ? Math.max(1, minutes) : 0, targetDate, {
+    // repeatMask: nhảy tới ngày gần nhất (tính từ ngày đích) khớp thứ được chọn.
+    let taskDate = targetDate;
+    if (pinned && repeatMask) {
+      for (let i = 0; i < 7; i++) {
+        const d = shiftDate(targetDate, i);
+        if (repeatMask & (1 << new Date(`${d}T00:00:00`).getDay())) {
+          taskDate = d;
+          break;
+        }
+      }
+    }
+    const task = makeTask(name, "custom", timed ? Math.max(1, minutes) : 0, taskDate, {
       ...(pinned ? { pinned: true } : {}),
+      ...(pinned && repeatMask ? { repeatMask } : {}),
       ...(remindAt ? { remindAt } : {}),
       priority,
       chore: true,
       emoji: "🧹",
     });
     update((d) => ({ ...d, tasks: [...d.tasks, task] }));
-    toast.success(`Đã thêm "${name}" vào ${dayLabel(targetDate).toLowerCase()}`);
-    setViewDate(targetDate);
+    toast.success(`Đã thêm "${name}" vào ${dayLabel(taskDate).toLowerCase()}`);
+    setViewDate(taskDate);
     setTitle("");
     setRemindAt("");
     setPinned(false);
+    setRepeatMask(null);
+  };
+
+  // Preset 1-click: thêm thẳng vào hôm nay, không cần mở form.
+  const addPreset = (p: (typeof CHORE_PRESETS)[number]) => {
+    const task = makeTask(p.title, "custom", p.minutes, today, {
+      chore: true,
+      emoji: "🧹",
+      priority,
+    });
+    update((d) => ({ ...d, tasks: [...d.tasks, task] }));
+    toast.success(`Đã thêm "${p.title}" vào hôm nay 🧹`);
   };
 
   return (
@@ -174,14 +220,65 @@ export const ChoresTab: React.FC = () => {
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={pinned}
-                onChange={(e) => setPinned(e.target.checked)}
-              />
-              <Pin className="h-3.5 w-3.5 text-amber-500" /> Ghim lặp lại mỗi ngày
-            </label>
+            <div>
+              <label className="flex cursor-pointer items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={pinned}
+                  onChange={(e) => {
+                    setPinned(e.target.checked);
+                    if (!e.target.checked) setRepeatMask(null);
+                  }}
+                />
+                <Pin className="h-3.5 w-3.5 text-amber-500" /> Ghim lặp lại
+              </label>
+              {pinned && (
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground">Vào:</span>
+                  {(
+                    [
+                      ["T2", 1],
+                      ["T3", 2],
+                      ["T4", 3],
+                      ["T5", 4],
+                      ["T6", 5],
+                      ["T7", 6],
+                      ["CN", 0],
+                    ] as const
+                  ).map(([label, dow]) => {
+                    const mask = repeatMask ?? 127;
+                    const on = (mask & (1 << dow)) !== 0;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          const base = repeatMask ?? 127;
+                          const next = base ^ (1 << dow);
+                          setRepeatMask(next === 127 || next === 0 ? null : next);
+                        }}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                          on
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground line-through"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                  {repeatMask !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setRepeatMask(null)}
+                      className="text-[11px] text-primary hover:underline"
+                    >
+                      mỗi ngày
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <p className="text-[11px] text-muted-foreground">
               🪙 Việc vặt chỉ thưởng 1 xu (2 xu nếu bấm giờ ≥ 15 phút), không cộng XP hay đánh Boss.
             </p>
@@ -197,21 +294,38 @@ export const ChoresTab: React.FC = () => {
             </h3>
             <div className="flex flex-wrap gap-2">
               {CHORE_PRESETS.map((p) => (
-                <button
+                <span
                   key={p.title}
-                  type="button"
-                  onClick={() => {
-                    setTitle(p.title);
-                    setTimed(p.minutes > 0);
-                    if (p.minutes > 0) setMinutes(p.minutes);
-                  }}
-                  className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
+                  className="group inline-flex items-center overflow-hidden rounded-lg border border-border/60 bg-background transition hover:border-primary/40"
                 >
-                  {p.title}
-                  {p.minutes > 0 ? ` (${p.minutes}p)` : ""}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => addPreset(p)}
+                    title={`Thêm luôn "${p.title}" vào hôm nay`}
+                    className="px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
+                  >
+                    {p.title}
+                    {p.minutes > 0 ? ` (${p.minutes}p)` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTitle(p.title);
+                      setTimed(p.minutes > 0);
+                      if (p.minutes > 0) setMinutes(p.minutes);
+                    }}
+                    aria-label={`Điền form với "${p.title}"`}
+                    title="Điền vào form để chỉnh sửa thêm"
+                    className="border-l border-border/60 px-1.5 py-1.5 text-muted-foreground/50 transition hover:bg-accent hover:text-foreground"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                </span>
               ))}
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Bấm chip để thêm luôn vào hôm nay · bấm ✎ để tùy chỉnh trước.
+            </p>
           </div>
         </div>
 
@@ -244,9 +358,35 @@ export const ChoresTab: React.FC = () => {
             )}
           </div>
 
+          {/* Progress hôm nay + chuỗi ngày */}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5">
+            <div className="min-w-40 flex-1">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                <span className="text-muted-foreground">
+                  {todayDone}/{todayTotal} việc hôm nay
+                </span>
+                <span className="text-primary">{todayPct}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${todayPct}%` }}
+                />
+              </div>
+            </div>
+            {choreStreak >= 2 && (
+              <span
+                className="flex items-center gap-1 rounded-full bg-orange-500/10 px-2.5 py-1 text-[11px] font-bold text-orange-600 dark:text-orange-400"
+                title="Số ngày liên tiếp dọn xong hết việc vặt"
+              >
+                <Flame className="h-3.5 w-3.5" /> {choreStreak} ngày liên tiếp
+              </span>
+            )}
+          </div>
+
           <ul className="space-y-2">
             {open.map((t) => (
-              <TaskRow key={t.id} task={t} />
+              <TaskRow key={t.id} task={t} variant="chore" quickCheck />
             ))}
           </ul>
           {!shown.length && (
@@ -264,7 +404,7 @@ export const ChoresTab: React.FC = () => {
               </p>
               <ul className="space-y-2">
                 {done.map((t) => (
-                  <TaskRow key={t.id} task={t} />
+                  <TaskRow key={t.id} task={t} variant="chore" quickCheck />
                 ))}
               </ul>
             </div>

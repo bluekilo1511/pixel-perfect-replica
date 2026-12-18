@@ -32,6 +32,7 @@ import {
   saveTaskAsTemplate,
   setTaskMood,
   syncTodaySlots,
+  uncompleteTask,
   EISENHOWER_META,
   deduceEisenhower,
   type EisenhowerQuadrant,
@@ -69,6 +70,13 @@ import { mondayOf } from "@/lib/tracker/weeklyReport";
 import { weakTopics } from "@/lib/tracker/subjectNotes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DateInputVN } from "./DateInputVN";
 import { requestTimerFullscreen } from "./TimerFullscreen";
 import { MidBreakButton } from "./MidBreakButton";
@@ -153,7 +161,17 @@ function ScratchCard() {
   );
 }
 
-export function TaskRow({ task }: { task: Task }) {
+export function TaskRow({
+  task,
+  variant = "default",
+  quickCheck = false,
+}: {
+  task: Task;
+  /** "chore" hides study-only chrome (Eisenhower badge, week-goal pin, subject chip). */
+  variant?: "default" | "chore";
+  /** Render a leading tap-to-done checkbox for untimed chores. */
+  quickCheck?: boolean;
+}) {
   const { data, timer, startTimer, pauseTimer, finish, update, adjustCompletedTaskMinutes } =
     useTracker();
   const running = timer?.taskId === task.id;
@@ -214,6 +232,59 @@ export function TaskRow({ task }: { task: Task }) {
     });
     setEditing(false);
     toast.success("Đã cập nhật nhiệm vụ ✏️");
+  };
+
+  const finishWithUndo = (fromTimer?: boolean, actualMin?: number) => {
+    finish(task.id, fromTimer, actualMin);
+    toast.success(`Đã hoàn thành "${task.title}" ✓`, {
+      action: {
+        label: "Hoàn tác",
+        onClick: () => update((d) => uncompleteTask(d, task.id)),
+      },
+    });
+  };
+
+  const togglePin = () => {
+    const nextPinned = !task.pinned;
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) =>
+        t.id === task.id || (!nextPinned && t.title === task.title && t.kind === task.kind)
+          ? { ...t, pinned: nextPinned }
+          : t,
+      ),
+    }));
+    toast.success(nextPinned ? "Đã ghim lặp lại mỗi ngày 📌" : "Đã bỏ ghim 📌");
+  };
+
+  const pinWeekGoal = () => {
+    let success = false;
+    update((prev) => {
+      const r = pinTaskAsWeekGoal(prev, task.id);
+      if (!r) return prev;
+      success = true;
+      return r;
+    });
+    if (success) toast.success("Đã ghim làm mục tiêu cả tuần 🎯");
+    else toast.error("Mục tiêu tuần đã đầy hoặc nhiệm vụ này đã được ghim rồi 🎯");
+  };
+
+  const removeTaskWithUndo = () => {
+    const doomed = data.tasks.filter(
+      (t) => t.id === task.id || (t.pinned && t.title === task.title && t.kind === task.kind),
+    );
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.filter(
+        (t) => t.id !== task.id && !(t.pinned && t.title === task.title && t.kind === task.kind),
+      ),
+    }));
+    toast.success(`Đã xóa "${task.title}"`, {
+      action: {
+        label: "Hoàn tác",
+        onClick: () => update((d) => ({ ...d, tasks: [...d.tasks, ...doomed] })),
+      },
+    });
   };
 
   const exam = task.examId ? data.exams.find((e) => e.id === task.examId) : undefined;
@@ -286,6 +357,17 @@ export function TaskRow({ task }: { task: Task }) {
     <li
       className={`flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 transition ${running ? "bg-secondary glass-glow" : "bg-muted"} ${locked ? "opacity-60" : ""}`}
     >
+      {quickCheck && task.minutes === 0 && !locked && (
+        <button
+          type="button"
+          aria-label={`Đánh dấu xong: ${task.title}`}
+          title="Bấm để đánh dấu xong ngay"
+          onClick={() => finishWithUndo()}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-primary/50 text-transparent transition hover:border-primary hover:bg-primary/15 hover:text-primary"
+        >
+          ✓
+        </button>
+      )}
       {exam && (
         <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">
           📝 {exam.name} · {formatDateVN(exam.date)} · {examLabel(daysUntil(exam.date, dateStr()))}
@@ -298,47 +380,48 @@ export function TaskRow({ task }: { task: Task }) {
           {PRIORITY_META[task.priority].short}
         </span>
       )}
-      {(() => {
-        const q = deduceEisenhower(task, data.exams);
-        const meta = EISENHOWER_META[q];
-        return (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              const order: EisenhowerQuadrant[] = ["do_first", "schedule", "delegate", "dont_do"];
-              const nextQ = order[(order.indexOf(q) + 1) % order.length]!;
-              const prio =
-                nextQ === "do_first"
-                  ? "p1"
-                  : nextQ === "schedule"
-                    ? "p2"
-                    : nextQ === "delegate"
-                      ? "p3"
-                      : "p4";
-              update((d) => ({
-                ...d,
-                tasks: d.tasks.map((t) =>
-                  t.id === task.id ? { ...t, eisenhower: nextQ, priority: prio } : t,
-                ),
-              }));
-              toast.success(`Đã đổi ô: ${EISENHOWER_META[nextQ].badge}`);
-            }}
-            className={`rounded-full border border-border/50 px-2 py-0.5 text-[11px] font-bold transition hover:scale-105 ${meta.colorClass}`}
-            title={`Ma trận Eisenhower: ${meta.badge} · Bấm để đổi ô`}
-          >
-            🧭 {meta.badge}
-          </button>
-        );
-      })()}
-      {task.subject && (
+      {variant !== "chore" &&
+        (() => {
+          const q = deduceEisenhower(task, data.exams);
+          const meta = EISENHOWER_META[q];
+          return (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const order: EisenhowerQuadrant[] = ["do_first", "schedule", "delegate", "dont_do"];
+                const nextQ = order[(order.indexOf(q) + 1) % order.length]!;
+                const prio =
+                  nextQ === "do_first"
+                    ? "p1"
+                    : nextQ === "schedule"
+                      ? "p2"
+                      : nextQ === "delegate"
+                        ? "p3"
+                        : "p4";
+                update((d) => ({
+                  ...d,
+                  tasks: d.tasks.map((t) =>
+                    t.id === task.id ? { ...t, eisenhower: nextQ, priority: prio } : t,
+                  ),
+                }));
+                toast.success(`Đã đổi ô: ${EISENHOWER_META[nextQ].badge}`);
+              }}
+              className={`rounded-full border border-border/50 px-2 py-0.5 text-[11px] font-bold transition hover:scale-105 ${meta.colorClass}`}
+              title={`Ma trận Eisenhower: ${meta.badge} · Bấm để đổi ô`}
+            >
+              🧭 {meta.badge}
+            </button>
+          );
+        })()}
+      {variant !== "chore" && task.subject && (
         <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
           📚 {task.subject}
         </span>
       )}
       <span className="text-xl">{task.emoji ?? KIND_META[task.kind].emoji}</span>
       <div
-        className="min-w-0 flex-1 cursor-pointer"
+        className="min-w-40 flex-1 cursor-pointer"
         onClick={() =>
           window.dispatchEvent(new CustomEvent("ppr:select-task", { detail: task.id }))
         }
@@ -376,50 +459,39 @@ export function TaskRow({ task }: { task: Task }) {
       {task.minutes > 0 && !locked && (
         <span className="font-display text-lg tabular-nums">{fmt(secs)}</span>
       )}
-      <Button
-        size="sm"
-        variant={task.pinned ? "secondary" : "ghost"}
-        aria-label={task.pinned ? "Bỏ ghim" : "Ghim"}
-        title={task.pinned ? "Bỏ ghim" : "Ghim – tự lặp lại mỗi ngày"}
-        className={task.pinned ? "" : "opacity-50 hover:opacity-100"}
-        onClick={() => {
-          const nextPinned = !task.pinned;
-          update((d) => ({
-            ...d,
-            tasks: d.tasks.map((t) =>
-              t.id === task.id || (!nextPinned && t.title === task.title && t.kind === task.kind)
-                ? { ...t, pinned: nextPinned }
-                : t,
-            ),
-          }));
-          toast.success(nextPinned ? "Đã ghim lặp lại mỗi ngày 📌" : "Đã bỏ ghim 📌");
-        }}
-      >
-        📌
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-label="Ghim làm mục tiêu tuần"
-        title="Ghim làm mục tiêu cho cả tuần — hiện trong bảng Mục tiêu tuần"
-        className="opacity-50 hover:opacity-100"
-        onClick={() => {
-          let success = false;
-          update((prev) => {
-            const r = pinTaskAsWeekGoal(prev, task.id);
-            if (!r) return prev;
-            success = true;
-            return r;
-          });
-          if (success) {
-            toast.success("Đã ghim làm mục tiêu cả tuần 🎯");
-          } else {
-            toast.error("Mục tiêu tuần đã đầy hoặc nhiệm vụ này đã được ghim rồi 🎯");
-          }
-        }}
-      >
-        🎯
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Thêm tác vụ"
+            title="Thêm tác vụ"
+            className="opacity-60 hover:opacity-100"
+          >
+            ⋯
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={togglePin}>
+            {task.pinned ? "📌 Bỏ ghim lặp lại" : "📌 Ghim lặp lại mỗi ngày"}
+          </DropdownMenuItem>
+          {variant !== "chore" && (
+            <DropdownMenuItem onClick={pinWeekGoal}>🎯 Ghim làm mục tiêu tuần</DropdownMenuItem>
+          )}
+          {!locked && <DropdownMenuItem onClick={openEditor}>✎ Sửa nhiệm vụ</DropdownMenuItem>}
+          {!locked && !task.pinned && !running && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={removeTaskWithUndo}
+                className="text-destructive focus:text-destructive"
+              >
+                🗑 Xóa nhiệm vụ
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       {locked ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-success px-3 py-1 text-xs font-semibold text-primary-foreground">
@@ -459,15 +531,6 @@ export function TaskRow({ task }: { task: Task }) {
         </div>
       ) : (
         <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Sửa nhiệm vụ"
-            title="Sửa tên, thời lượng hoặc ngày"
-            onClick={openEditor}
-          >
-            ✎
-          </Button>
           {task.minutes > 0 &&
             (running ? (
               <>
@@ -510,28 +573,9 @@ export function TaskRow({ task }: { task: Task }) {
                 </Button>
               </>
             ))}
-          {task.minutes === 0 && (
-            <Button size="sm" data-ocean onClick={() => finish(task.id)}>
+          {task.minutes === 0 && !quickCheck && (
+            <Button size="sm" data-ocean onClick={() => finishWithUndo()}>
               ✓ Xong
-            </Button>
-          )}
-          {!task.pinned && !running && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Xóa"
-              onClick={() =>
-                update((d) => ({
-                  ...d,
-                  tasks: d.tasks.filter(
-                    (t) =>
-                      t.id !== task.id &&
-                      !(t.pinned && t.title === task.title && t.kind === task.kind),
-                  ),
-                }))
-              }
-            >
-              ✕
             </Button>
           )}
         </div>
@@ -547,7 +591,7 @@ export function TaskRow({ task }: { task: Task }) {
               ? Math.max(0, task.minutes * 60 - task.remainingSeconds)
               : undefined
         }
-        onConfirm={(actualMin) => finish(task.id, true, actualMin)}
+        onConfirm={(actualMin) => finishWithUndo(true, actualMin)}
       />
       <AdjustDurationDialog
         open={adjustModalOpen}

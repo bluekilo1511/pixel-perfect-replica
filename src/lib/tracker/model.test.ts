@@ -216,6 +216,37 @@ describe("tracker rules", () => {
     expect(next.tasks.filter((t) => t.kind === "exercise")).toHaveLength(0);
   });
 
+  it("repeatMask pinned chores only migrate on matching weekdays", () => {
+    // 2026-10-18 = CN, 19 = T2, 20 = T3, 21 = T4, 22 = T5.
+    // getDay(): CN=0, T2=1, T3=2, T4=3 → mask T4 = 1 << 3.
+    const t4 = 1 << 3;
+    let d = defaultData();
+    d = {
+      ...d,
+      tasks: [
+        makeTask("Đổ rác", "custom", 0, "2026-10-18", {
+          pinned: true,
+          chore: true,
+          repeatMask: t4, // chỉ lặp thứ Tư (getDay=3)
+        }),
+      ],
+      game: { ...d.game, lastDailyPinDate: "2026-10-18" },
+    };
+    // Sang T2 (2026-10-19): không khớp → giữ nguyên, không migrate, không xóa.
+    let next = ensureDailyPins(d, "2026-10-19");
+    let task = next.tasks.find((t) => t.title === "Đổ rác");
+    expect(task?.date).toBe("2026-10-18");
+    expect(task?.pinned).toBe(true);
+    // Sang T4 (2026-10-21): khớp → migrate về hôm nay.
+    next = ensureDailyPins(next, "2026-10-21");
+    task = next.tasks.find((t) => t.title === "Đổ rác");
+    expect(task?.date).toBe("2026-10-21");
+    // Sang T5 (2026-10-22): không khớp nữa → seed nằm yên chờ T4 tuần sau.
+    next = ensureDailyPins(next, "2026-10-22");
+    task = next.tasks.find((t) => t.title === "Đổ rác");
+    expect(task?.date).toBe("2026-10-21");
+  });
+
   it("school TKB slots never auto-become tasks (even tracked ones)", () => {
     let d = defaultData();
     d.timetable.days[0]!.slots.push({

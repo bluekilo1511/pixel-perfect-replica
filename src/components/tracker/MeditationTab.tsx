@@ -6,6 +6,10 @@ import {
   type MeditationTechnique,
 } from "@/lib/tracker/meditation";
 import { logMeditation, deleteMeditation, dateStr } from "@/lib/tracker/model";
+import { shiftDate } from "@/lib/tracker/gamify";
+import { formatDateVN } from "@/lib/tracker/exams";
+import { useStickyState } from "@/lib/useStickyState";
+import { playAmbient, pauseAmbient, type AmbientKind } from "@/lib/tracker/ambient";
 import {
   Heart,
   Sparkles,
@@ -81,6 +85,7 @@ export const MeditationTab: React.FC = () => {
   });
   const [breathPhase, setBreathPhase] = useState<"inhale" | "hold1" | "exhale" | "hold2">("inhale");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [ambientKind, setAmbientKind] = useState<AmbientKind>("rain");
 
   // Reflection form modal/card
   const finishedWhileAway = !!saved?.endsAt && saved.endsAt <= Date.now();
@@ -156,31 +161,67 @@ export const MeditationTab: React.FC = () => {
     }
   };
 
+  // Tiếng "tích" nhẹ mỗi khi chuyển pha thở — nhỏ hơn chuông bát.
+  const playSoftTick = () => {
+    if (!soundEnabled) return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") ctx.resume();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(720, now);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.55);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const lastPhaseRef = useRef<BreathPhase | null>(null);
+  type BreathPhase = "inhale" | "hold1" | "exhale" | "hold2";
+
   // Breath pacing interval
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive) {
+      lastPhaseRef.current = null;
+      return;
+    }
 
     // Breathing rhythm
     let step = 0;
     const interval = setInterval(() => {
       step++;
+      let next: BreathPhase | null = null;
       if (technique === "box_breathing") {
         // 4s Inhale -> 4s Hold -> 4s Exhale -> 4s Hold
         const phaseSec = step % 16;
-        if (phaseSec < 4) setBreathPhase("inhale");
-        else if (phaseSec < 8) setBreathPhase("hold1");
-        else if (phaseSec < 12) setBreathPhase("exhale");
-        else setBreathPhase("hold2");
+        next =
+          phaseSec < 4 ? "inhale" : phaseSec < 8 ? "hold1" : phaseSec < 12 ? "exhale" : "hold2";
       } else if (technique === "breathing_478") {
         // 4s Inhale -> 7s Hold -> 8s Exhale
         const phaseSec = step % 19;
-        if (phaseSec < 4) setBreathPhase("inhale");
-        else if (phaseSec < 11) setBreathPhase("hold1");
-        else setBreathPhase("exhale");
+        next = phaseSec < 4 ? "inhale" : phaseSec < 11 ? "hold1" : "exhale";
       }
+      if (next && next !== lastPhaseRef.current) {
+        lastPhaseRef.current = next;
+        playSoftTick();
+      }
+      if (next) setBreathPhase(next);
     }, 1000);
 
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, technique]);
 
   // Session timer countdown (dựa trên endsAt nên vẫn đúng khi tab bị ẩn / quay lại)
@@ -201,12 +242,14 @@ export const MeditationTab: React.FC = () => {
     if (isPaused) {
       setEndsAt(Date.now() + secondsRemaining * 1000);
       playBowlChime();
+      if (technique === "ambient") void playAmbient(ambientKind, 0.15);
       toast.info("Tiếp tục phiên thiền...");
       return;
     }
     setSecondsRemaining(selectedMinutes * 60);
     setEndsAt(Date.now() + selectedMinutes * 60 * 1000);
     playBowlChime();
+    if (technique === "ambient") void playAmbient(ambientKind, 0.15);
     toast.info(`Bắt đầu phiên thiền ${selectedMinutes} phút. Hãy thả lỏng cơ thể...`);
   };
 
@@ -216,12 +259,14 @@ export const MeditationTab: React.FC = () => {
     setSecondsRemaining(left);
     setEndsAt(null);
     saveSession({ technique, minutes: selectedMinutes, endsAt: null, remaining: left });
+    if (technique === "ambient") void pauseAmbient();
   };
 
   const finishSession = (minutes: number) => {
     setEndsAt(null);
     setSecondsRemaining(0);
     playBowlChime();
+    if (technique === "ambient") void pauseAmbient();
     setLastFinishedMin(minutes);
     setShowReflection(true);
   };
@@ -239,6 +284,7 @@ export const MeditationTab: React.FC = () => {
     setEndsAt(null);
     setSecondsRemaining(selectedMinutes * 60);
     clearSession();
+    if (technique === "ambient") void pauseAmbient();
   };
 
   const handleSaveReflection = (e?: React.FormEvent) => {
@@ -267,11 +313,39 @@ export const MeditationTab: React.FC = () => {
     clearSession();
   };
 
+  // Bỏ qua reflection vẫn phải ghi nhận phiên — không để mất buổi thiền.
+  const handleSkipReflection = () => {
+    let earnedXp = 0;
+    update((prev) => {
+      const res = logMeditation(prev, {
+        minutes: lastFinishedMin,
+        technique,
+        date: dateStr(),
+      });
+      earnedXp = res.xpEarned;
+      return res.data;
+    });
+    toast.success(`Đã lưu phiên thiền ${lastFinishedMin} phút!`, {
+      description: `+${earnedXp} XP — lần sau thử ghi lại cảm nhận nhé ✨`,
+    });
+    setShowReflection(false);
+    setReflectionText("");
+    setSelectedMood(3);
+    setSecondsRemaining(selectedMinutes * 60);
+    clearSession();
+  };
+
   const handleDeleteMeditation = (id: string) => {
-    if (window.confirm("Bạn có chắc muốn xóa lịch sử phiên thiền này?")) {
-      update((prev) => deleteMeditation(prev, id));
-      toast.success("Đã xóa bản ghi thiền");
-    }
+    const entry = (meditations ?? []).find((m) => m.id === id);
+    update((prev) => deleteMeditation(prev, id));
+    toast.success("Đã xóa bản ghi thiền", {
+      action: {
+        label: "Hoàn tác",
+        onClick: () =>
+          entry &&
+          update((prev) => ({ ...prev, meditations: [entry, ...(prev.meditations ?? [])] })),
+      },
+    });
   };
 
   const formatTimer = (sec: number) => {
@@ -280,23 +354,62 @@ export const MeditationTab: React.FC = () => {
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
+  // ms = thời gian transition của pha đó → vòng thở phình/thu mượt theo đúng nhịp.
   const breathGuide = {
     inhale: {
       label: "Hít vào thật sâu...",
       scale: "scale-125 bg-blue-500/20 text-blue-600 dark:text-blue-400",
+      ms: 4000,
     },
     hold1: {
       label: "Giữ hơi tĩnh lặng...",
       scale: "scale-125 bg-indigo-500/20 text-indigo-600 dark:text-indigo-400",
+      ms: 300,
     },
     exhale: {
       label: "Thở ra từ từ xả hết căng thẳng...",
       scale: "scale-90 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400",
+      ms: technique === "breathing_478" ? 8000 : 4000,
     },
-    hold2: { label: "Tĩnh lặng nghỉ ngơi...", scale: "scale-90 bg-muted/60 text-muted-foreground" },
+    hold2: {
+      label: "Tĩnh lặng nghỉ ngơi...",
+      scale: "scale-90 bg-muted/60 text-muted-foreground",
+      ms: 300,
+    },
   }[breathPhase];
 
-  const [pane, setPane] = useState<"do" | "log">("do");
+  // Progress ring: vị trí trong chu kỳ thở (box 16s / 478 19s); silent → tiến độ cả phiên.
+  const totalSessionSec = selectedMinutes * 60;
+  const cycleLen = technique === "box_breathing" ? 16 : technique === "breathing_478" ? 19 : null;
+  const elapsedSec = isActive ? Math.max(0, totalSessionSec - secondsRemaining) : 0;
+  const ringPct = cycleLen
+    ? (elapsedSec % cycleLen) / cycleLen
+    : totalSessionSec
+      ? Math.min(1, elapsedSec / totalSessionSec)
+      : 0;
+  const RING_C = 2 * Math.PI * 128;
+
+  // Streak ngày thiền liên tiếp + mood 7 ngày gần nhất cho pane lịch sử.
+  const today = dateStr();
+  const meditationStreak = (() => {
+    const medOn = (d: string) => (meditations ?? []).some((m) => m.date === d);
+    let d = medOn(today) ? today : shiftDate(today, -1);
+    let n = 0;
+    while (medOn(d)) {
+      n++;
+      d = shiftDate(d, -1);
+    }
+    return n;
+  })();
+  const moodWeek = Array.from({ length: 7 }, (_, i) => shiftDate(today, i - 6)).map((d) => {
+    const dayMeds = (meditations ?? [])
+      .filter((m) => m.date === d)
+      .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+    return { d, mood: dayMeds[0]?.mood, minutes: dayMeds.reduce((n, m) => n + m.minutes, 0) };
+  });
+  const MOOD_EMOJI = ["", "🍃", "☁️", "✨", "🎯"];
+
+  const [pane, setPane] = useStickyState<"do" | "log">("ppr:meditation-pane", "do");
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Top Banner & Stats Overview */}
@@ -336,6 +449,15 @@ export const MeditationTab: React.FC = () => {
             <Sparkles className="w-4 h-4" />
             <span>Hôm nay: {stats.todayMinutes} phút</span>
           </div>
+          {meditationStreak >= 2 && (
+            <div
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-orange-500/20 bg-orange-500/5 text-orange-600 dark:text-orange-400 text-xs font-semibold"
+              title="Số ngày liên tiếp có phiên thiền"
+            >
+              <Heart className="w-4 h-4" />
+              <span>{meditationStreak} ngày liên tiếp</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -407,15 +529,80 @@ export const MeditationTab: React.FC = () => {
                 >
                   Thiền tự do tĩnh lặng
                 </button>
+                <button
+                  type="button"
+                  disabled={isActive || isPaused}
+                  onClick={() => setTechnique("ambient")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                    technique === "ambient"
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-background hover:bg-accent text-foreground"
+                  }`}
+                >
+                  Âm nền thiên nhiên
+                </button>
               </div>
 
-              {/* Animated Breathing Circle */}
+              {/* Chọn loại âm nền khi dùng chế độ ambient */}
+              {technique === "ambient" && !isActive && !isPaused && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 mb-6 z-10">
+                  {(
+                    [
+                      ["rain", "🌧️ Mưa"],
+                      ["ocean", "🌊 Biển"],
+                      ["campfire", "🔥 Lửa trại"],
+                      ["cafe", "☕ Quán cà phê"],
+                      ["night", "🌙 Đêm & dế"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setAmbientKind(k)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition border ${
+                        ambientKind === k
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-background hover:bg-accent text-muted-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Animated Breathing Circle + progress ring */}
               <div className="my-8 relative flex items-center justify-center">
                 {/* Outer Soft Pulse Glow */}
+                <svg
+                  viewBox="0 0 280 280"
+                  className="absolute h-72 w-72 -rotate-90"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="128"
+                    fill="none"
+                    strokeWidth="4"
+                    className="stroke-border"
+                    opacity="0.5"
+                  />
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="128"
+                    fill="none"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={RING_C}
+                    strokeDashoffset={RING_C * (1 - ringPct)}
+                    className={`transition-[stroke-dashoffset] duration-1000 ease-linear ${isActive ? "stroke-primary" : "stroke-primary/30"}`}
+                  />
+                </svg>
                 <div
-                  className={`w-64 h-64 rounded-full border-2 border-primary/30 flex items-center justify-center transition-all duration-1000 ease-in-out ${
-                    isActive ? breathGuide.scale : "scale-100 bg-primary/5"
-                  }`}
+                  className={`w-64 h-64 rounded-full border-2 border-primary/30 flex items-center justify-center transition-all ease-in-out ${isActive ? breathGuide.scale : "scale-100 bg-primary/5"}`}
+                  style={{ transitionDuration: isActive ? `${breathGuide.ms}ms` : "300ms" }}
                 >
                   <div className="w-48 h-48 rounded-full border border-primary/40 bg-background/90 backdrop-blur-md flex flex-col items-center justify-center p-4 shadow-inner">
                     <span className="text-4xl font-black font-mono tracking-wider text-foreground">
@@ -423,7 +610,7 @@ export const MeditationTab: React.FC = () => {
                     </span>
                     <span className="text-xs font-semibold mt-2 px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
                       {isActive
-                        ? technique === "silent"
+                        ? technique === "silent" || technique === "ambient"
                           ? "Tĩnh lặng an trú"
                           : breathGuide.label
                         : `${selectedMinutes} phút`}
@@ -486,8 +673,13 @@ export const MeditationTab: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: Duration Preset & Mindful Reflection Form (5 cols) */}
-            <div className="lg:col-span-5 space-y-5">
+            {/* Right Column: Duration Preset & Mindful Reflection Form (5 cols)
+                Mờ đi khi đang thiền để giữ không gian tĩnh tâm (focus mode). */}
+            <div
+              className={`lg:col-span-5 space-y-5 transition-all duration-500 ${
+                isActive ? "opacity-35 saturate-50 pointer-events-none" : ""
+              }`}
+            >
               {/* Presets Card */}
               <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-3">
                 <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
@@ -580,10 +772,10 @@ export const MeditationTab: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowReflection(false)}
+                      onClick={handleSkipReflection}
                       className="px-3 py-2 rounded-xl border border-border bg-background hover:bg-accent text-xs font-medium text-foreground transition-all"
                     >
-                      Bỏ qua
+                      Bỏ qua (vẫn lưu phiên)
                     </button>
                   </div>
                 </form>
@@ -639,6 +831,36 @@ export const MeditationTab: React.FC = () => {
                 {stats.activeDays}{" "}
                 <span className="text-sm font-normal text-muted-foreground">ngày</span>
               </div>
+            </div>
+          </div>
+
+          {/* Tâm trạng 7 ngày gần nhất */}
+          <div className="rounded-2xl border border-border/60 bg-card/60 p-4 shadow-sm">
+            <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground mb-3">
+              <Smile className="w-4 h-4 text-pink-500" />
+              Tâm trạng 7 ngày qua
+            </h3>
+            <div className="flex items-center gap-1.5">
+              {moodWeek.map(({ d, mood, minutes }) => (
+                <div
+                  key={d}
+                  title={`${formatDateVN(d)}: ${minutes} phút${mood ? ` · ${["", "Thảnh thơi", "Nhẹ nhõm", "Bình yên", "Tập trung"][mood]}` : ""}`}
+                  className={`flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 ${
+                    d === today ? "bg-primary/10 ring-1 ring-primary/30" : "bg-muted/40"
+                  }`}
+                >
+                  <span className="text-lg leading-none">{mood ? MOOD_EMOJI[mood] : "·"}</span>
+                  <span
+                    className={`text-[10px] font-semibold ${d === today ? "text-primary" : "text-muted-foreground"}`}
+                  >
+                    {
+                      (["CN", "T2", "T3", "T4", "T5", "T6", "T7"] as const)[
+                        new Date(`${d}T00:00:00`).getDay()
+                      ]
+                    }
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 

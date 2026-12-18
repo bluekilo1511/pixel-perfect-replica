@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import {
   WORKOUT_PRESETS,
@@ -9,6 +9,20 @@ import {
 } from "@/lib/tracker/workout";
 import { WorkoutSessionCard, useWorkoutDraft, CATEGORY_LABEL } from "./WorkoutSessionCard";
 import { logWorkout, deleteWorkout, dateStr } from "@/lib/tracker/model";
+import { shiftDate } from "@/lib/tracker/gamify";
+import { formatDateVN } from "@/lib/tracker/exams";
+import { useStickyState } from "@/lib/useStickyState";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   Dumbbell,
   Flame,
@@ -22,8 +36,47 @@ import {
   CheckCircle2,
   CalendarCheck,
   ListOrdered,
+  Target,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+
+const WEEKLY_GOAL_MIN = 150;
+
+/** Nút xóa có xác nhận qua AlertDialog thay cho window.confirm. */
+function ConfirmDeleteButton({
+  description,
+  onConfirm,
+  className = "",
+}: {
+  description: string;
+  onConfirm: () => void;
+  className?: string;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <button
+          type="button"
+          className={`p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors ${className}`}
+          title="Xóa"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Xóa bản ghi này?</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Hủy</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Xóa</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 
 export const FitnessTab: React.FC = () => {
   const { data, update } = useTracker();
@@ -43,6 +96,8 @@ export const FitnessTab: React.FC = () => {
   // Live Timer State
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
+  const [targetMinutes, setTargetMinutes] = useState(20);
+  const reachedTargetRef = useRef(false);
 
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -56,13 +111,25 @@ export const FitnessTab: React.FC = () => {
     };
   }, [isTimerRunning]);
 
+  // Nhắc khi đạt mục tiêu phút tập.
+  useEffect(() => {
+    if (!isTimerRunning) {
+      reachedTargetRef.current = false;
+      return;
+    }
+    if (!reachedTargetRef.current && timerSeconds >= targetMinutes * 60) {
+      reachedTargetRef.current = true;
+      toast.success(`Đạt mục tiêu ${targetMinutes} phút tập! Tiếp tục hoặc kết thúc nhé 💪`);
+    }
+  }, [timerSeconds, isTimerRunning, targetMinutes]);
+
   const handleApplyPreset = (preset: (typeof WORKOUT_PRESETS)[number]) => {
     setTitle(preset.title);
     setCategory(preset.category);
     setMinutes(preset.defaultMinutes);
   };
 
-  const handleLogWorkout = (e?: React.FormEvent) => {
+  const handleLogWorkout = (e?: React.FormEvent, minutesOverride?: number) => {
     if (e) e.preventDefault();
     const finalTitle = title.trim();
     if (!finalTitle) {
@@ -71,7 +138,7 @@ export const FitnessTab: React.FC = () => {
     }
 
     // Chỉ tính đúng số phút tập thực tế, không nhân theo hiệp hay reps
-    const durationMin = Math.max(1, Math.round(Number(minutes) || 1));
+    const durationMin = minutesOverride ?? Math.max(1, Math.round(Number(minutes) || 1));
     const parsedSets =
       sets.trim() && !Number.isNaN(Number(sets)) && Number(sets) > 0 ? Number(sets) : undefined;
     const parsedReps =
@@ -103,10 +170,41 @@ export const FitnessTab: React.FC = () => {
 
     // Reset input
     setNotes("");
-    if (isTimerRunning) {
-      setIsTimerRunning(false);
-      setTimerSeconds(0);
+    setIsTimerRunning(false);
+    setTimerSeconds(0);
+    reachedTargetRef.current = false;
+  };
+
+  /** Kết thúc buổi tập đang bấm giờ và lưu luôn, không cần bấm thêm nút Lưu. */
+  const handleStopAndSave = () => {
+    if (timerSeconds < 30) {
+      toast.error("Thời gian tập dưới 30 giây chưa thể ghi nhận!");
+      return;
     }
+    if (!title.trim()) {
+      toast.error("Nhập tên bài tập hoặc chọn preset trước khi lưu!");
+      return;
+    }
+    const elapsedMinutes = Math.max(1, Math.round(timerSeconds / 60));
+    handleLogWorkout(undefined, elapsedMinutes);
+  };
+
+  /** Log nhanh từ preset: 1 click, không cần mở form. */
+  const handleQuickLog = (preset: (typeof WORKOUT_PRESETS)[number]) => {
+    const durationMin = preset.defaultMinutes;
+    const earnedXp = workoutXp(durationMin);
+    update((prev) => {
+      const res = logWorkout(prev, {
+        title: preset.title,
+        category: preset.category,
+        minutes: durationMin,
+        date: dateStr(),
+      });
+      return res.data;
+    });
+    toast.success(`Đã lưu "${preset.title}" (${durationMin} phút)!`, {
+      description: `+${earnedXp} XP rèn luyện! Muốn chỉnh chi tiết thì dùng form bên dưới.`,
+    });
   };
 
   const handleAddToSession = () => {
@@ -140,11 +238,16 @@ export const FitnessTab: React.FC = () => {
     );
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (window.confirm(`Bạn có chắc muốn xóa lịch sử bài tập "${name}"?`)) {
-      update((prev) => deleteWorkout(prev, id));
-      toast.success("Đã xóa bản ghi tập luyện");
-    }
+  const handleDelete = (id: string) => {
+    const entry = (workouts ?? []).find((w) => w.id === id);
+    update((prev) => deleteWorkout(prev, id));
+    toast.success("Đã xóa bản ghi tập luyện", {
+      action: {
+        label: "Hoàn tác",
+        onClick: () =>
+          entry && update((prev) => ({ ...prev, workouts: [entry, ...(prev.workouts ?? [])] })),
+      },
+    });
   };
 
   const renderRow = (w: WorkoutEntry) => (
@@ -176,14 +279,10 @@ export const FitnessTab: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-2 self-end sm:self-center">
-        <button
-          type="button"
-          onClick={() => handleDelete(w.id, w.title)}
-          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-          title="Xóa bài tập này"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <ConfirmDeleteButton
+          description={`Xóa lịch sử bài tập "${w.title}"? Hành động này không hoàn tác được.`}
+          onConfirm={() => handleDelete(w.id)}
+        />
       </div>
     </div>
   );
@@ -227,14 +326,19 @@ export const FitnessTab: React.FC = () => {
     }
   }
 
-  const handleDeleteSession = (sessionId: string, name: string) => {
-    if (window.confirm(`Xóa toàn bộ buổi "${name}" khỏi nhật ký?`)) {
-      update((prev) => ({
-        ...prev,
-        workouts: (prev.workouts ?? []).filter((w) => w.sessionId !== sessionId),
-      }));
-      toast.success("Đã xóa buổi tập");
-    }
+  const handleDeleteSession = (sessionId: string) => {
+    const entries = (workouts ?? []).filter((w) => w.sessionId === sessionId);
+    update((prev) => ({
+      ...prev,
+      workouts: (prev.workouts ?? []).filter((w) => w.sessionId !== sessionId),
+    }));
+    toast.success("Đã xóa buổi tập", {
+      action: {
+        label: "Hoàn tác",
+        onClick: () =>
+          update((prev) => ({ ...prev, workouts: [...entries, ...(prev.workouts ?? [])] })),
+      },
+    });
   };
 
   const formatTimer = (sec: number) => {
@@ -243,7 +347,25 @@ export const FitnessTab: React.FC = () => {
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  const [pane, setPane] = useState<"do" | "log">("do");
+  const [pane, setPane] = useStickyState<"do" | "log">("ppr:fitness-pane", "do");
+
+  // Weekly strip + streak (dựa trên workouts đã log)
+  const today = dateStr();
+  const weekDays = Array.from({ length: 7 }, (_, i) => shiftDate(today, i - 6));
+  const minOn = (d: string) =>
+    (workouts ?? []).filter((w) => w.date === d).reduce((n, w) => n + w.minutes, 0);
+  const weekTotal = weekDays.reduce((n, d) => n + minOn(d), 0);
+  const maxDayMin = Math.max(1, ...weekDays.map(minOn));
+  const workoutStreak = (() => {
+    let d = minOn(today) > 0 ? today : shiftDate(today, -1);
+    let n = 0;
+    while (minOn(d) > 0) {
+      n++;
+      d = shiftDate(d, -1);
+    }
+    return n;
+  })();
+
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto p-4 sm:p-6 space-y-6">
       {/* Top Banner & Stats Overview */}
@@ -273,6 +395,15 @@ export const FitnessTab: React.FC = () => {
               {(stats.todayWorkoutsCount ?? stats.todayMinutes > 0) ? "Đã tập hôm nay" : "Chưa tập"}
             </span>
           </div>
+          {workoutStreak >= 2 && (
+            <div
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-orange-500/20 bg-orange-500/5 text-orange-600 dark:text-orange-400 text-xs font-semibold"
+              title="Số ngày liên tiếp có buổi tập"
+            >
+              <Flame className="w-4 h-4" />
+              <span>{workoutStreak} ngày liên tiếp</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -316,20 +447,40 @@ export const FitnessTab: React.FC = () => {
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {WORKOUT_PRESETS.map((p) => (
-                    <button
+                    <span
                       key={p.title}
-                      type="button"
-                      onClick={() => handleApplyPreset(p)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+                      className={`group inline-flex items-center overflow-hidden rounded-lg border transition-all ${
                         title === p.title
                           ? "border-primary bg-primary text-primary-foreground shadow-sm"
                           : "border-border/70 hover:border-primary/40 bg-background/80 hover:bg-accent text-foreground"
                       }`}
                     >
-                      {p.title} ({p.defaultMinutes}p)
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset(p)}
+                        className="px-3 py-1.5 text-xs font-medium transition-all"
+                      >
+                        {p.title} ({p.defaultMinutes}p)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickLog(p)}
+                        aria-label={`Log nhanh ${p.title}`}
+                        title={`Log nhanh ${p.defaultMinutes} phút không cần form`}
+                        className={`border-l px-1.5 py-1.5 transition ${
+                          title === p.title
+                            ? "border-primary-foreground/30 text-primary-foreground/80 hover:bg-primary-foreground/10"
+                            : "border-border/60 text-muted-foreground/50 hover:bg-accent hover:text-foreground"
+                        }`}
+                      >
+                        <Zap className="w-3 h-3" />
+                      </button>
+                    </span>
                   ))}
                 </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Bấm tên bài để điền form · bấm ⚡ để log nhanh luôn.
+                </p>
               </div>
 
               {/* Detailed Input Form */}
@@ -486,26 +637,81 @@ export const FitnessTab: React.FC = () => {
                   Đồng hồ bấm giờ tập luyện thực tế
                 </h3>
 
-                <div className="my-6">
-                  <div className="text-5xl font-black font-mono tracking-wider text-foreground">
-                    {formatTimer(timerSeconds)}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    {isTimerRunning
-                      ? "Đang đếm giờ rèn luyện... Cố lên!"
-                      : "Bấm Bắt đầu khi vào hiệp tập để lấy đúng số phút"}
-                  </p>
+                {/* Progress ring theo mục tiêu phút */}
+                {(() => {
+                  const R = 52;
+                  const C = 2 * Math.PI * R;
+                  const pct = Math.min(1, timerSeconds / Math.max(1, targetMinutes * 60));
+                  return (
+                    <div className="my-6 flex items-center justify-center">
+                      <div className="relative h-44 w-44">
+                        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={R}
+                            fill="none"
+                            strokeWidth="10"
+                            className="stroke-muted"
+                          />
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={R}
+                            fill="none"
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={C}
+                            strokeDashoffset={C * (1 - pct)}
+                            className="stroke-primary transition-[stroke-dashoffset] duration-1000 ease-linear"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-3xl font-black font-mono tracking-wider text-foreground">
+                            {formatTimer(timerSeconds)}
+                          </span>
+                          <span className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                            {isTimerRunning
+                              ? `mục tiêu ${targetMinutes}p${pct >= 1 ? " · đạt rồi!" : ""}`
+                              : "Bấm Bắt đầu khi vào hiệp tập"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Chọn mục tiêu phút nhanh */}
+                <div className="mb-4 flex flex-wrap items-center justify-center gap-1.5">
+                  <Target className="h-3.5 w-3.5 text-muted-foreground" />
+                  {[10, 15, 20, 30, 45].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setTargetMinutes(v)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                        targetMinutes === v
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {v}p
+                    </button>
+                  ))}
                 </div>
 
                 <div className="flex items-center justify-center gap-3">
                   {!isTimerRunning ? (
                     <button
                       type="button"
-                      onClick={() => setIsTimerRunning(true)}
+                      onClick={() => {
+                        reachedTargetRef.current = false;
+                        setIsTimerRunning(true);
+                      }}
                       className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow transition-all flex items-center gap-2"
                     >
                       <Play className="w-4 h-4 fill-current" />
-                      Bắt đầu bấm giờ
+                      {timerSeconds > 0 ? "Tiếp tục bấm giờ" : "Bắt đầu bấm giờ"}
                     </button>
                   ) : (
                     <>
@@ -519,10 +725,18 @@ export const FitnessTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleFinishLiveTimer}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow transition-all flex items-center gap-2"
+                        className="px-4 py-2.5 rounded-xl border border-border bg-background font-semibold text-sm hover:bg-accent transition-all flex items-center gap-2"
                       >
                         <Square className="w-4 h-4 fill-current" />
                         Lấy giờ tập
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleStopAndSave}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow transition-all flex items-center gap-2"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        Kết thúc & lưu luôn
                       </button>
                     </>
                   )}
@@ -596,6 +810,59 @@ export const FitnessTab: React.FC = () => {
             </div>
           </div>
 
+          {/* Weekly heat strip + mục tiêu 150 phút/tuần */}
+          <div className="rounded-2xl border border-border/60 bg-card/60 p-4 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                <CalendarCheck className="w-4 h-4 text-primary" />7 ngày qua
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                Tuần này: <b className="text-foreground">{weekTotal} phút</b> / {WEEKLY_GOAL_MIN}{" "}
+                phút
+              </span>
+            </div>
+            <div className="flex items-end gap-1.5">
+              {weekDays.map((d) => {
+                const mins = minOn(d);
+                const pct = Math.min(100, Math.round((mins / maxDayMin) * 100));
+                const isToday = d === today;
+                return (
+                  <div
+                    key={d}
+                    title={`${formatDateVN(d)}: ${mins} phút`}
+                    className={`flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 ${
+                      isToday ? "bg-primary/10 ring-1 ring-primary/30" : ""
+                    }`}
+                  >
+                    <span className="flex h-10 w-full max-w-8 items-end overflow-hidden rounded-md bg-muted/70">
+                      <span
+                        className={`w-full rounded-md ${isToday ? "bg-primary" : "bg-emerald-500/60"}`}
+                        style={{ height: `${Math.max(6, pct)}%` }}
+                      />
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold ${isToday ? "text-primary" : "text-muted-foreground"}`}
+                    >
+                      {
+                        (["CN", "T2", "T3", "T4", "T5", "T6", "T7"] as const)[
+                          new Date(`${d}T00:00:00`).getDay()
+                        ]
+                      }
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{
+                  width: `${Math.min(100, Math.round((weekTotal / WEEKLY_GOAL_MIN) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+
           {/* Workout History Table */}
           <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
@@ -637,14 +904,10 @@ export const FitnessTab: React.FC = () => {
                             +{g.xp} XP
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSession(g.id, g.name)}
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                          title="Xóa cả buổi này"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <ConfirmDeleteButton
+                          description={`Xóa toàn bộ buổi "${g.name}" (${g.entries.length} bài) khỏi nhật ký?`}
+                          onConfirm={() => handleDeleteSession(g.id)}
+                        />
                       </div>
                       <div className="ml-4 border-l-2 border-primary/20 pl-2">
                         {g.entries.map((w) => renderRow(w))}

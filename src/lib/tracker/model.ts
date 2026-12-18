@@ -236,6 +236,8 @@ export interface Task {
   completedAt: string | null;
   rewardClaimed: boolean; // anti-spam lock
   pinned?: boolean;
+  /** Bitmask theo thứ trong tuần (bit = getDay(): CN=1, T2=2, …, T7=64). Chỉ có nghĩa khi pinned — ghim lặp đúng các ngày này thay vì mỗi ngày. */
+  repeatMask?: number;
   timeRange?: string; // "07:30 - 08:15" badge from timetable
   fromSlotId?: string;
   examId?: string | undefined; // linked exam countdown
@@ -792,6 +794,10 @@ export function migrate(raw: unknown): AppData {
             }))
         : undefined,
       notes: typeof t.notes === "string" ? t.notes.slice(0, 2000) : undefined,
+      repeatMask:
+        typeof t.repeatMask === "number" && t.repeatMask > 0 && t.repeatMask <= 127
+          ? t.repeatMask
+          : undefined,
       midBreaks:
         !isCompleted && typeof t.midBreaks === "number" && t.midBreaks > 0
           ? Math.min(5, Math.floor(t.midBreaks))
@@ -2057,6 +2063,11 @@ export function foldNotesIntoChores(data: AppData, today = dateStr()): AppData {
 
 export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
   let next = foldNotesIntoChores(data, today);
+  // Unfinished tasks whose day has passed are cleared automatically — the day's
+  // totals already live in dailyStats, so nothing is lost. Pinned tasks migrate
+  // to today below; completed tasks stay as history until pruneTasks.
+  const kept = next.tasks.filter((t) => t.pinned || t.completed || t.date >= today);
+  if (kept.length !== next.tasks.length) next = { ...next, tasks: kept };
   if (data.game.water.date !== today) {
     next = {
       ...next,
@@ -2070,10 +2081,15 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
   );
   const old = next.tasks.filter((t) => t.pinned && t.date < today);
   if (old.length) {
+    // repeatMask: chỉ migrate vào hôm nay khi hôm nay thuộc các thứ được chọn;
+    // ngày không khớp thì giữ nguyên seed pinned để tuần sau lại xuất hiện.
+    const dow = new Date(`${today}T00:00:00`).getDay();
+    const repeatsToday = (t: Task) => !t.repeatMask || (t.repeatMask & (1 << dow)) !== 0;
     const keep = new Set<string>();
     [...old]
       .sort((a, b) => b.date.localeCompare(a.date))
       .forEach((t) => {
+        if (!repeatsToday(t)) return;
         const k = `${t.kind}|${t.title}`;
         if (!todayExisting.has(k)) {
           todayExisting.add(k);
@@ -2083,7 +2099,10 @@ export function ensureDailyPins(data: AppData, today = dateStr()): AppData {
     next = {
       ...next,
       tasks: next.tasks
-        .filter((t) => !(t.pinned && t.date < today) || keep.has(t.id))
+        .filter(
+          (t) =>
+            !(t.pinned && t.date < today) || keep.has(t.id) || (!!t.repeatMask && !repeatsToday(t)),
+        )
 
         .map((t) => {
           if (!keep.has(t.id)) return t;
