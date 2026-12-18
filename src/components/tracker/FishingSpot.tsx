@@ -19,7 +19,6 @@ import {
   fishPrice,
   fishQuestProgress,
   FISHING_ZONES,
-  FISH_INV_MAX,
   FISH_MUTATIONS,
   FISH_TABLE,
   landedCatch,
@@ -38,6 +37,7 @@ import {
   type RodStats,
 } from "@/lib/tracker/fishing";
 import { MATERIALS } from "@/lib/tracker/extras";
+import { fishInvCapacity, fishLuckMult } from "@/lib/tracker/kingdom";
 import { Button } from "@/components/ui/button";
 import { Fish, Waves, Drumstick, Trophy, Lock, ScrollText } from "lucide-react";
 
@@ -147,6 +147,8 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const dayState = fishDayState(data);
   const rod = rodTier(data);
   const rodStats = effectiveRodStats(data);
+  const kingdomLuck = fishLuckMult(data); // may mắn thưởng từ level Bến Cá
+  const invMax = fishInvCapacity(data); // sức chứa kho theo level Kho Vật Tư
   const cooldownMs = rodStats.cooldownSec * 1000;
   const totalCoinMult = coinMult * rodStats.coinMult;
 
@@ -204,10 +206,14 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     biteTimer.current = window.setTimeout(
       () => {
         const fish = rollCatchVariant(
-          pickCatch(Math.random, { zone, day, rodLuck: rodStats.luck }),
+          pickCatch(Math.random, {
+            zone,
+            day,
+            rodLuck: rodStats.luck * kingdomLuck,
+          }),
           {
             event: !!day.event,
-            rodLuck: rodStats.luck,
+            rodLuck: rodStats.luck * kingdomLuck,
             mutMult: rodStats.mutMult,
             sizeMult: rodStats.sizeMult,
             weatherMutMult: WEATHER_META[day.weather].mutMult,
@@ -258,11 +264,9 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
       return r.data;
     });
     if (ok) {
-      toast.success(
-        `🪣 ${catchFish.name} vào kho (${(data.fishInv?.length ?? 0) + 1}/${FISH_INV_MAX})`,
-      );
+      toast.success(`🪣 ${catchFish.name} vào kho (${(data.fishInv?.length ?? 0) + 1}/${invMax})`);
     } else {
-      toast.error(`Kho đầy ${FISH_INV_MAX} con — bán bớt rồi câu tiếp nhé!`);
+      toast.error(`Kho đầy ${invMax} con — bán bớt rồi câu tiếp nhé!`);
     }
     setCatchFish(null);
     setPhase("idle");
@@ -635,8 +639,9 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              🧪 {casts} lần câu · {inv.length}/{FISH_INV_MAX} cá trong kho · kho quản lý ở node{" "}
-              <b>📦 Kho Vật Tư</b> trên bản đồ Vương quốc
+              🧪 {casts} lần câu · {inv.length}/{invMax} cá trong kho
+              {kingdomLuck > 1.01 ? ` · 🍀 may mắn vương quốc ×${kingdomLuck.toFixed(2)}` : ""} ·
+              kho quản lý ở node <b>📦 Kho Vật Tư</b> trên bản đồ Vương quốc
             </p>
 
             {/* Tóm tắt kho — chi tiết ở node Kho Vật Tư */}
@@ -646,7 +651,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                   <Fish className="h-3.5 w-3.5 text-sky-500" /> Kho cá
                 </span>
                 <span className="text-muted-foreground">
-                  {inv.length}/{FISH_INV_MAX} con
+                  {inv.length}/{invMax} con
                   {inv.length > 0 && ` · ~${sellValue(inv, totalCoinMult)} 😺`}
                 </span>
               </div>

@@ -245,9 +245,14 @@ export function haggleWon(data: MarketData, id: MarketItemId, week: string): boo
   return !!h && h.week === week && h.picked !== null && h.picked === h.win;
 }
 
-/** Final price: VIP tier cut, then a won haggle on top (never below 1 coin). */
-export function marketPriceWithHaggle(item: MarketItem, petState: PetState, won: boolean): number {
-  const base = marketPrice(item, petState);
+/** Final price: VIP tier cut, then a won haggle on top (never below 1 coin). `extraOff` = shop-level discount. */
+export function marketPriceWithHaggle(
+  item: MarketItem,
+  petState: PetState,
+  won: boolean,
+  extraOff = 1,
+): number {
+  const base = marketPrice(item, petState, extraOff);
   return won ? Math.max(1, Math.floor(base * HAGGLE_DISCOUNT)) : base;
 }
 
@@ -282,8 +287,8 @@ export interface MarketData {
  * Final price of a market item. Tier 2 pets (level 6+) get a standing 10% VIP
  * discount on everything at the Void Market, rounded and never below 1 coin.
  */
-export function marketPrice(item: MarketItem, petState: PetState): number {
-  const off = tierOf(petState.petLevel || 1) >= 2 ? 0.9 : 1;
+export function marketPrice(item: MarketItem, petState: PetState, extraOff = 1): number {
+  const off = (tierOf(petState.petLevel || 1) >= 2 ? 0.9 : 1) * extraOff;
   return Math.max(1, Math.round(item.price * off));
 }
 
@@ -293,6 +298,7 @@ export function buyMarket<T extends MarketData>(
   id: MarketItemId,
   now: Date,
   random: () => number = Math.random,
+  extraOff = 1,
 ): MarketBuyResult<T> {
   const week = weekStart(now);
   if (!marketStock(now).includes(id)) return { ok: false, reason: "not-in-stock" };
@@ -307,7 +313,7 @@ export function buyMarket<T extends MarketData>(
   if (minLevel != null && data.game.level < minLevel) return { ok: false, reason: "locked" };
   const item = MARKET_ITEMS[id];
   const wonHaggle = haggleWon(data, id, week);
-  const price = marketPriceWithHaggle(item, data.petState, wonHaggle);
+  const price = marketPriceWithHaggle(item, data.petState, wonHaggle, extraOff);
   if (data.game.catCoins < price) return { ok: false, reason: "not-enough-coins" };
 
   const base: T = {

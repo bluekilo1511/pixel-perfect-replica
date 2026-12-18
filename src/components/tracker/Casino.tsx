@@ -9,6 +9,7 @@ import {
   settleCasinoRound,
   startCasinoRound,
 } from "@/lib/tracker/model";
+import { casinoFreeTickets } from "@/lib/tracker/kingdom";
 import {
   CASINO_GAME_LABEL,
   CRASH_MAX,
@@ -698,11 +699,18 @@ export function Casino() {
             variant="secondary"
             disabled={freeTaken}
             onClick={() => {
-              update((d) => claimCasinoFreeTicket(d, today));
-              toast.success("🎁 +1 vé miễn phí hôm nay");
+              const n = casinoFreeTickets(data);
+              update((d) => claimCasinoFreeTicket(d, today, casinoFreeTickets(d)));
+              toast.success(
+                n > 1
+                  ? `🎁 +${n} vé miễn phí hôm nay (thưởng cấp Sòng)!`
+                  : "🎁 +1 vé miễn phí hôm nay",
+              );
             }}
           >
-            {freeTaken ? "✓ Đã nhận vé miễn phí hôm nay" : "🎁 Nhận 1 vé miễn phí"}
+            {freeTaken
+              ? "✓ Đã nhận vé miễn phí hôm nay"
+              : `🎁 Nhận ${casinoFreeTickets(data)} vé miễn phí`}
           </Button>
           <Button variant="outline" onClick={sellAll} disabled={g.spinTickets === 0}>
             💱 Bán {g.spinTickets} vé (+{g.spinTickets * SPIN_SELL_COINS} 😺)

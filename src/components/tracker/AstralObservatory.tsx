@@ -9,6 +9,7 @@ import {
   type WeatherFx,
 } from "./WeatherLayer";
 import { type Weather, weatherEffect, weatherFromData } from "@/lib/tracker/extras";
+import { EVENT_META, fishingDayFor, WEATHER_META } from "@/lib/tracker/fishing";
 import { dateStr } from "@/lib/tracker/model";
 import { useTracker } from "@/lib/tracker/store";
 import { pauseAmbient, playAmbient, type AmbientKind } from "@/lib/tracker/ambient";
@@ -149,6 +150,9 @@ export function AstralObservatory() {
 
   const shown: Weather = currentMode === "auto" ? real : currentMode;
 
+  // Dự báo thời tiết câu cá ngày mai — đặc quyền của Đài Thiên Văn.
+  const tomorrow = fishingDayFor(dateStr(new Date(now.getTime() + 86_400_000)));
+
   const handleSpawnStars = () => {
     launchShootingStars(7);
     toast("✨ Một đàn sao băng vừa lướt qua — ước một điều đi!", { id: "shooting-stars" });
@@ -259,6 +263,24 @@ export function AstralObservatory() {
               {soundOn ? "Tắt âm thanh" : `Nghe ${SOUND_FOR[shown].label}`}
             </Button>
           </div>
+        </div>
+
+        {/* Dự báo câu cá ngày mai */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-400/25 bg-indigo-500/10 px-4 py-2.5 text-xs">
+          <span className="font-bold text-indigo-900 dark:text-indigo-200">
+            🔭 Dự báo Bến Cá ngày mai:
+          </span>
+          <span className="font-semibold">
+            {WEATHER_META[tomorrow.weather].emoji} {WEATHER_META[tomorrow.weather].name}
+          </span>
+          <span className="text-muted-foreground dark:text-white/60">
+            {WEATHER_META[tomorrow.weather].desc}
+          </span>
+          {tomorrow.event && (
+            <span className="animate-pulse rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 font-bold text-amber-700 dark:text-amber-300">
+              {EVENT_META[tomorrow.event].emoji} {EVENT_META[tomorrow.event].name} ngày mai!
+            </span>
+          )}
         </div>
 
         {/* Weather Modes Grid */}

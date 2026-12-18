@@ -42,6 +42,7 @@ import {
 } from "./model";
 import { applyAdminBoost, type AdminBoostKind } from "./model";
 import { decayPet } from "./gamify";
+import { castleDecayMult } from "./kingdom";
 import {
   ACHIEVEMENT_REWARD,
   ACHIEVEMENTS,
@@ -830,7 +831,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         const pet = decayPet(
           dp.petState,
           new Date(),
-          weatherEffect(weatherFromData(dp)).petDecayMult,
+          weatherEffect(weatherFromData(dp)).petDecayMult * castleDecayMult(dp),
         );
         let d1 = pet === dp.petState ? dp : { ...dp, petState: pet };
         if (

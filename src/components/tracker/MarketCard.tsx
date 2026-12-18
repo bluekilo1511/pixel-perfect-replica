@@ -14,6 +14,7 @@ import {
   type MarketItemId,
 } from "@/lib/tracker/market";
 import { petEmoji, petTitle, tierOf } from "@/lib/tracker/extras";
+import { buildingLevel, shopPriceMult } from "@/lib/tracker/kingdom";
 import { levelUpFx } from "@/lib/tracker/effects";
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +24,7 @@ export function MarketCard() {
   const now = new Date();
   const stock = marketStock(now);
   const week = weekStart(now);
+  const shopOff = shopPriceMult(data); // giảm giá theo level node Chợ
   const [openHaggle, setOpenHaggle] = useState<MarketItemId | null>(null);
 
   return (
@@ -38,6 +40,8 @@ export function MarketCard() {
         có ở đây.
         {tierOf(data.petState.petLevel || 1) >= 2 &&
           ` ${petEmoji(data.petState)} Thú cưng tier 2 của bạn được giảm 10% mọi món!`}
+        {shopOff < 1 &&
+          ` 🏰 Chợ Vương quốc cấp ${buildingLevel(data, "shop")} — giảm thêm ${Math.round((1 - shopOff) * 100)}% mọi món!`}
       </p>
       <ul className="grid gap-2 sm:grid-cols-3">
         {stock.map((id: MarketItemId) => {
@@ -48,8 +52,8 @@ export function MarketCard() {
             (id === "galaxy" || id === "starClock" || id === "moonLamp" || id === "phoenix") &&
             data.petState.decorOwned.includes(id);
           const won = haggleWon(data, id, week);
-          const price = marketPriceWithHaggle(m, data.petState, won);
-          const tierPrice = marketPrice(m, data.petState);
+          const price = marketPriceWithHaggle(m, data.petState, won, shopOff);
+          const tierPrice = marketPrice(m, data.petState, shopOff);
           const deal = data.market?.haggle?.[id];
           const dealt = !!deal && deal.week === week;
           const haggleOpen = openHaggle === id;
@@ -133,7 +137,7 @@ export function MarketCard() {
                       let errorMsg = "";
                       let petEvo: { from: string; to: string; title: string } | null = null;
                       update((prev) => {
-                        const r = buyMarket(prev, id, new Date());
+                        const r = buyMarket(prev, id, new Date(), Math.random, shopOff);
                         if (!r.ok) {
                           errorMsg =
                             r.reason === "not-enough-coins"

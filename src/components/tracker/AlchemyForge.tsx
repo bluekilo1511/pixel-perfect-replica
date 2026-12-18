@@ -5,12 +5,14 @@ import { useTracker } from "@/lib/tracker/store";
 import {
   canCraft,
   payRecipe,
+  pickMaterial,
   RECIPES,
   type Recipe,
   type MaterialId,
   MATERIALS,
   MATERIAL_IDS,
 } from "@/lib/tracker/extras";
+import { forgeBonusYield } from "@/lib/tracker/kingdom";
 import { ACCESSORY_SLOT } from "@/lib/tracker/gamify";
 import {
   canEnchant,
@@ -87,8 +89,13 @@ export function AlchemyForge() {
     }
     celebrate();
 
+    const yieldBonus = forgeBonusYield(data);
     update((d) => {
       const invMaterials = payRecipe(d.inventory.materials, selectedRecipe);
+      for (let i = 0; i < yieldBonus; i++) {
+        const id = pickMaterial();
+        invMaterials[id] = (invMaterials[id] ?? 0) + 1;
+      }
       const inventory = { ...d.inventory, materials: invMaterials };
 
       if ("freezes" in selectedRecipe.result) {
@@ -128,7 +135,10 @@ export function AlchemyForge() {
       return { ...d, inventory };
     });
 
-    toast.success(`✨ Luyện kim thành công: ${selectedRecipe.emoji} ${selectedRecipe.name}!`);
+    toast.success(
+      `✨ Luyện kim thành công: ${selectedRecipe.emoji} ${selectedRecipe.name}!` +
+        (yieldBonus > 0 ? ` (+${yieldBonus} nguyên liệu thưởng cấp Lò Rèn)` : ""),
+    );
     setTimeout(() => setIsBlasting(false), 800);
   };
 

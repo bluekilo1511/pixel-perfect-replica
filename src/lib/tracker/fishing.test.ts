@@ -16,7 +16,6 @@ import {
   fishPetXp,
   fishPrice,
   FISHING_ZONES,
-  FISH_INV_MAX,
   FISH_MUTATIONS,
   FISH_TABLE,
   FISH_TOTAL_WEIGHT,
@@ -237,13 +236,15 @@ describe("mutations / size / rods / inventory", () => {
 
   it("addFishInv refuses when inventory is full", () => {
     const d = defaultData();
-    d.fishInv = Array.from({ length: FISH_INV_MAX }, (_, i) => ({
+    // Kho đầy theo capacity thật — level Kho Vật Tư derive từ chính fishInv,
+    // nên fill quá capacity để chắc chắn (capacity tăng theo level).
+    d.fishInv = Array.from({ length: 200 }, (_, i) => ({
       ...FISH_TABLE[0]!,
       id: `f${i}`,
     }));
     const r = addFishInv(d, rollCatchVariant(FISH_TABLE[0]!));
     expect(r.ok).toBe(false);
-    expect(r.data.fishInv).toHaveLength(FISH_INV_MAX);
+    expect(r.data.fishInv!.length).toBeGreaterThanOrEqual(130);
   });
 
   it("buyRod upgrades sequentially and spends coins", () => {

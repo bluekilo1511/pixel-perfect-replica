@@ -3133,14 +3133,14 @@ export function settleCasinoRound(data: AppData, round: CasinoRound, today = dat
   };
 }
 
-/** One free ticket per day (replaces the old daily free spin). */
-export function claimCasinoFreeTicket(data: AppData, today = dateStr()): AppData {
+/** Free spin tickets per day (replaces the old daily free spin). `count` scales with casino building level. */
+export function claimCasinoFreeTicket(data: AppData, today = dateStr(), count = 1): AppData {
   if (data.game.casino.freeTicketDate === today) return data;
   return {
     ...data,
     game: {
       ...data.game,
-      spinTickets: data.game.spinTickets + 1,
+      spinTickets: data.game.spinTickets + Math.max(1, Math.floor(count)),
       casino: { ...data.game.casino, freeTicketDate: today },
     },
   };

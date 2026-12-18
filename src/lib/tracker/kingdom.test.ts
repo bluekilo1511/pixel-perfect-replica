@@ -12,7 +12,13 @@ import {
   KINGDOM_MAX_BONUS,
   KINGDOM_MAX_LEVEL,
   levelProgress,
+  castleDecayMult,
+  casinoFreeTickets,
+  fishInvCapacity,
+  fishLuckMult,
+  forgeBonusYield,
   normalizeKingdom,
+  shopPriceMult,
   upgradeCost,
 } from "./kingdom";
 
@@ -139,5 +145,48 @@ describe("buildingBadge", () => {
     d.inventory.materials.magicFeather = 2;
     d.inventory.materials.starShard = 1;
     expect(buildingBadge(d, "forge")?.icon).toBe("⚒️");
+  });
+});
+
+describe("building level effects", () => {
+  it("fish luck scales with Bến Cá level", () => {
+    const d = defaultData();
+    expect(fishLuckMult(d)).toBe(1);
+    d.kingdom = { bonus: { fish: KINGDOM_MAX_BONUS } };
+    // derived 1 + bonus 3 = Lv4 → ×1.12
+    expect(fishLuckMult(d)).toBeCloseTo(1.12);
+  });
+
+  it("warehouse level grows fish capacity", () => {
+    const d = defaultData();
+    expect(fishInvCapacity(d)).toBe(60);
+    d.kingdom = { bonus: { warehouse: KINGDOM_MAX_BONUS } };
+    // derived 1 + bonus 3 = Lv4 → 60 + 3*10 = 90
+    expect(fishInvCapacity(d)).toBe(90);
+    d.fishInv = Array.from({ length: 200 }, (_, i) => ({
+      emoji: "🐟",
+      name: `f${i}`,
+      rarity: "common" as const,
+      weight: 1,
+      coins: 1,
+      petXp: 1,
+    }));
+    expect(buildingBadge(d, "warehouse")?.icon).toBe("📦");
+  });
+
+  it("forge/shop/casino/castle effects scale or gate by level", () => {
+    const d = defaultData();
+    expect(forgeBonusYield(d)).toBe(0);
+    expect(shopPriceMult(d)).toBe(1);
+    expect(casinoFreeTickets(d)).toBe(1);
+    expect(castleDecayMult(d)).toBe(1);
+    d.kingdom = { bonus: { forge: 3, shop: 3, casino: 3, castle: 3 } };
+    // all derived 1 + bonus 3 = Lv4
+    expect(forgeBonusYield(d)).toBe(1); // floor(3/2)
+    expect(shopPriceMult(d)).toBeCloseTo(0.91);
+    expect(casinoFreeTickets(d)).toBe(1); // cần Lv6
+    expect(castleDecayMult(d)).toBeCloseTo(0.85);
+    d.game.casino.rounds = 200; // casino derived max 5 + bonus 3 = Lv8 → 2 vé
+    expect(casinoFreeTickets(d)).toBe(2);
   });
 });

@@ -3,6 +3,7 @@
 // timers — the component owns the waiting state, these functions stay testable.
 import type { AppData } from "./model";
 import { addMaterial, dateStr, uid } from "./model";
+import { fishInvCapacity } from "./kingdom";
 import { bumpPet, type PetState } from "./gamify";
 import { grantPetXp, type MaterialId } from "./extras";
 
@@ -651,8 +652,11 @@ export function fishPetXp(f: CaughtFish): number {
   return f.petXp + Math.floor((f.size ?? 0) / 25);
 }
 
-// ---- Kho đồ cá (persist trong AppData.fishInv, tối đa 60 con) ----
+// ---- Kho đồ cá (persist trong AppData.fishInv) ----
+// Sức chứa thật = fishInvCapacity(data) theo level node Kho Vật Tư (60 → 130).
+// FISH_INV_MAX chỉ còn là trần an toàn khi normalize save cũ / fallback.
 export const FISH_INV_MAX = 60;
+export const FISH_INV_HARD_MAX = 200;
 
 export function normalizeFishInv(raw: unknown): CaughtFish[] {
   if (!Array.isArray(raw)) return [];
@@ -681,15 +685,15 @@ export function normalizeFishInv(raw: unknown): CaughtFish[] {
       mutation: mut,
       size: typeof r.size === "number" && r.size > 0 ? Math.round(r.size) : undefined,
     });
-    if (out.length >= FISH_INV_MAX) break;
+    if (out.length >= FISH_INV_HARD_MAX) break;
   }
   return out;
 }
 
-/** Thêm cá vào kho — trả ok=false khi kho đầy (cá vẫn được tính ngày/dex). */
+/** Thêm cá vào kho — trả ok=false khi kho đầy theo level Kho Vật Tư. */
 export function addFishInv(data: AppData, fish: CaughtFish): { data: AppData; ok: boolean } {
   const inv = data.fishInv ?? [];
-  if (inv.length >= FISH_INV_MAX) return { data, ok: false };
+  if (inv.length >= fishInvCapacity(data)) return { data, ok: false };
   const withId = fish.id ? fish : { ...fish, id: uid("fish") };
   return { data: { ...data, fishInv: [...inv, withId] }, ok: true };
 }

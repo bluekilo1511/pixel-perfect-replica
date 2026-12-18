@@ -158,6 +158,39 @@ export function applyUpgrade(d: AppData, id: KingdomBuildingId): AppData {
   };
 }
 
+// ---- Hiệu ứng level công trình lên gameplay ----
+// Level không chỉ để trưng — mỗi công trình cho 1 buff scale theo level.
+
+/** Bến Cá: +4% may mắn mỗi cấp (Lv1 ×1 → Lv8 ×1.28). */
+export function fishLuckMult(d: AppData): number {
+  return 1 + (buildingLevel(d, "fish") - 1) * 0.04;
+}
+
+/** Kho Vật Tư: +10 ô chứa cá mỗi cấp (Lv1 = 60 → Lv8 = 130). */
+export function fishInvCapacity(d: AppData): number {
+  return 60 + (buildingLevel(d, "warehouse") - 1) * 10;
+}
+
+/** Lò Rèn: cứ 2 cấp +1 nguyên liệu bonus mỗi lần chế tạo (tối đa +3). */
+export function forgeBonusYield(d: AppData): number {
+  return Math.min(3, Math.floor((buildingLevel(d, "forge") - 1) / 2));
+}
+
+/** Chợ: giảm 3% giá mỗi cấp, sàn 70% giá gốc (Lv8 = ×0.79). */
+export function shopPriceMult(d: AppData): number {
+  return Math.max(0.7, 1 - (buildingLevel(d, "shop") - 1) * 0.03);
+}
+
+/** Sòng Bạc: từ cấp 6 được 2 vé free/ngày thay vì 1. */
+export function casinoFreeTickets(d: AppData): number {
+  return buildingLevel(d, "casino") >= 6 ? 2 : 1;
+}
+
+/** Lâu đài: pet ít bị decay đói/vui hơn 5%/cấp, sàn còn 60% tốc độ decay. */
+export function castleDecayMult(d: AppData): number {
+  return Math.max(0.6, 1 - (buildingLevel(d, "castle") - 1) * 0.05);
+}
+
 // ---- Badge thông báo trên node ----
 export interface KingdomBadge {
   icon: string;
@@ -200,6 +233,8 @@ export function buildingBadge(d: AppData, id: KingdomBuildingId): KingdomBadge |
       return null;
     }
     case "warehouse":
-      return (d.fishInv?.length ?? 0) >= 60 ? { icon: "📦", label: "Kho cá đã đầy" } : null;
+      return (d.fishInv?.length ?? 0) >= fishInvCapacity(d)
+        ? { icon: "📦", label: "Kho cá đã đầy" }
+        : null;
   }
 }
