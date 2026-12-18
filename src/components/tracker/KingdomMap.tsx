@@ -156,9 +156,10 @@ export function KingdomMap({
   onClose: () => void;
 }) {
   const [hovered, setHovered] = useState<KingdomBuilding | null>(null);
+  const [selected, setSelected] = useState<KingdomBuilding | null>(null);
   const starfield = useStarfield();
   const { data, update } = useTracker();
-  const active = NODES.find((n) => n.id === (hovered ?? open)) ?? NODES[0]!;
+  const active = NODES.find((n) => n.id === (hovered ?? open ?? selected)) ?? NODES[0]!;
   const activeId = active.id as KingdomBuildingId;
   const activeLevel = buildingLevel(data, activeId);
   const activeBadge = buildingBadge(data, activeId);
@@ -252,11 +253,20 @@ export function KingdomMap({
             <button
               key={n.id}
               type="button"
-              onClick={() => onOpen(n.id)}
+              onClick={() => {
+                setSelected(n.id);
+                onOpen(n.id);
+              }}
               onMouseEnter={() => setHovered(n.id)}
-              onMouseLeave={() => setHovered(null)}
+              onMouseLeave={() => {
+                setHovered(null);
+                setSelected(n.id); // nhớ node vừa lướt qua — panel không nhảy về mặc định
+              }}
               onFocus={() => setHovered(n.id)}
-              onBlur={() => setHovered(null)}
+              onBlur={() => {
+                setHovered(null);
+                setSelected(n.id);
+              }}
               className="group absolute -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${n.x}%`, top: `${n.y}%` }}
               aria-label={n.name}
