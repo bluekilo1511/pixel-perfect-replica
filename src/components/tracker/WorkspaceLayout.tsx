@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
+import { useStickyState } from "@/lib/useStickyState";
 import { dateStr } from "@/lib/tracker/model";
 import { formatDateVN } from "@/lib/tracker/exams";
 import { WorkspaceSidebar, type WorkspaceTab } from "./WorkspaceSidebar";
@@ -39,7 +40,7 @@ import { Button } from "@/components/ui/button";
 import { FitnessTab } from "./FitnessTab";
 import { MeditationTab } from "./MeditationTab";
 import { ChoresTab } from "./ChoresTab";
-import { VoidMarket } from "./VoidMarket";
+import { KingdomMap, type KingdomBuilding } from "./KingdomMap";
 import { AlchemyForge } from "./AlchemyForge";
 import { AstralObservatory } from "./AstralObservatory";
 import { StudyHub } from "./StudyHub";
@@ -66,9 +67,14 @@ const VIEW_TITLES: Record<WorkspaceTab, { title: string; icon: string; desc?: st
   fitness: { title: "Tập thể dục & Rèn luyện", icon: "💪" },
   meditation: { title: "Thiền & Tĩnh tâm", icon: "🧘" },
   chores: { title: "Việc vặt & Đời sống", icon: "🧹" },
+  kingdom: {
+    title: "Vương quốc · Bản đồ",
+    icon: "🏰",
+    desc: "Kéo bản đồ khám phá lâu đài, cảng cá, lò giả kim, cửa hàng, sòng bạc & đài thiên văn",
+  },
   pet: { title: "Vương quốc · Pet & Phòng", icon: "🐱" },
   shop: { title: "Vương quốc · Cửa hàng & Tủ đồ", icon: "🛒" },
-  market: { title: "Vương quốc · Chợ Hư Không", icon: "🌌" },
+  fish: { title: "Vương quốc · Đầm Câu Cá", icon: "🎣" },
   forge: { title: "Vương quốc · Lò Giả Kim", icon: "⚗️" },
   casino: { title: "Vương quốc · Sòng Bạc Hư Không", icon: "🎰" },
   observatory: { title: "Vương quốc · Đài Thiên Văn", icon: "🔭" },
@@ -85,6 +91,10 @@ const ALL_TABS = Object.keys(VIEW_TITLES) as WorkspaceTab[];
 export function WorkspaceLayout({ onGoHome }: { onGoHome?: () => void } = {}) {
   const { data } = useTracker();
   const [currentTab, setCurrentTab] = useState<WorkspaceTab>("today");
+  const [kingdomBuilding, setKingdomBuilding] = useStickyState<KingdomBuilding | null>(
+    "ppr:kingdom-building",
+    null,
+  );
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 1024,
@@ -97,11 +107,12 @@ export function WorkspaceLayout({ onGoHome }: { onGoHome?: () => void } = {}) {
       const target = e.detail as WorkspaceTab;
       if (ALL_TABS.includes(target)) {
         setCurrentTab(target);
+        if (target !== "kingdom") setKingdomBuilding(null);
       }
     };
     window.addEventListener("ppr:goto-tab", onGoto as EventListener);
     return () => window.removeEventListener("ppr:goto-tab", onGoto as EventListener);
-  }, []);
+  }, [setKingdomBuilding]);
 
   // Listen to ppr:select-task events (e.g. clicking task title in Today list)
   useEffect(() => {
@@ -123,7 +134,10 @@ export function WorkspaceLayout({ onGoHome }: { onGoHome?: () => void } = {}) {
       {/* 1. Left Sidebar Pane */}
       <WorkspaceSidebar
         currentTab={currentTab}
-        onTabChange={setCurrentTab}
+        onTabChange={(t) => {
+          setCurrentTab(t);
+          if (t !== "kingdom") setKingdomBuilding(null);
+        }}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
         onGoHome={onGoHome}
@@ -249,11 +263,33 @@ export function WorkspaceLayout({ onGoHome }: { onGoHome?: () => void } = {}) {
           {currentTab === "meditation" && <MeditationTab />}
           {currentTab === "chores" && <ChoresTab />}
 
-          {/* Always mounted (hidden off-tab) so its Pomodoro keeps running, finishes and
-              answers "start Pomodoro" requests from other tabs. */}
-          <PetWidget hidden={currentTab !== "pet"} />
+          {currentTab === "kingdom" && kingdomBuilding !== "castle" && (
+            <KingdomMap
+              open={kingdomBuilding}
+              onOpen={setKingdomBuilding}
+              onClose={() => setKingdomBuilding(null)}
+            />
+          )}
+          {currentTab === "kingdom" && kingdomBuilding === "castle" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mb-3 gap-1.5 text-xs font-semibold"
+              onClick={() => setKingdomBuilding(null)}
+            >
+              <span>←</span> Bản đồ Vương quốc
+            </Button>
+          )}
+
+          {/* Always mounted (hidden off-tab / when the castle isn't open on the
+              map) so its Pomodoro keeps running, finishes and answers
+              "start Pomodoro" requests from other tabs. */}
+          <PetWidget
+            hidden={
+              !(currentTab === "pet" || (currentTab === "kingdom" && kingdomBuilding === "castle"))
+            }
+          />
           {currentTab === "shop" && <PetShop />}
-          {currentTab === "market" && <VoidMarket />}
           {currentTab === "forge" && <AlchemyForge />}
           {currentTab === "casino" && <Casino />}
           {currentTab === "observatory" && <AstralObservatory />}

@@ -45,7 +45,7 @@ export function UtilitiesCard({ state, patch, onOpenSudoku, sudokuStatus }: Prop
       icon="🧰"
       title="Tiện ích & Giải trí"
       subtitle="Mở nhanh tài liệu, nghỉ giải lao với Sudoku"
-      className="lg:col-span-6"
+      className="lg:col-span-3"
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-background/60 p-4">
@@ -82,7 +82,7 @@ export function UtilitiesCard({ state, patch, onOpenSudoku, sudokuStatus }: Prop
             <button
               type="button"
               onClick={openDocs}
-              className="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow hover:opacity-90"
+              className="flex-1 whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow hover:opacity-90"
             >
               Mở thư mục
             </button>

@@ -24,7 +24,6 @@ import {
   toggleDecor,
   toggleRestDay,
   type PetState,
-  SPECIES,
   streakMultiplier,
   STREAK_GOAL,
 } from "@/lib/tracker/gamify";
@@ -54,6 +53,8 @@ import {
   ADVANCED_LINES,
   expeditionStatus,
   accessoryClass,
+  petCallName,
+  petDisplayName,
   petEmoji,
   petTitle,
   petXpForLevel,
@@ -439,7 +440,7 @@ export function PetWidget({ hidden = false }: { hidden?: boolean } = {}) {
         <SecretManifestoModal
           open={manifestoOpen}
           onClose={() => setManifestoOpen(false)}
-          petName={petTitle(pet)}
+          petName={petCallName(pet)}
         />
         <div className="grid gap-5 grid-cols-1 md:grid-cols-2 2xl:grid-cols-[auto_1fr_auto] items-center">
           <div className="mx-auto w-fit">
@@ -517,7 +518,7 @@ export function PetWidget({ hidden = false }: { hidden?: boolean } = {}) {
           <div className="space-y-3">
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className="text-lg font-semibold">
-                {TIER_BADGE[tierOf(pet.petLevel)]} {petTitle(pet)}
+                {TIER_BADGE[tierOf(pet.petLevel)]} {petDisplayName(pet)}
               </h2>
               <span className="rounded-full bg-xp px-2 py-0.5 text-xs font-bold text-primary-foreground">
                 Lv {pet.petLevel}
@@ -539,7 +540,7 @@ export function PetWidget({ hidden = false }: { hidden?: boolean } = {}) {
               />
               {data.expedition.endAt && (
                 <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">
-                  🧭 {SPECIES[pet.species].name} đang thám hiểm…
+                  🧭 {petDisplayName(pet)} đang thám hiểm…
                 </span>
               )}
             </div>
@@ -765,7 +766,7 @@ export function PetWidget({ hidden = false }: { hidden?: boolean } = {}) {
                 className="flex w-full items-center justify-between rounded-lg px-1 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => setPetLogOpen((v) => !v)}
               >
-                <span>📖 Nhật ký của {petTitle(pet)}</span>
+                <span>📖 Nhật ký của {petCallName(pet)}</span>
                 <span className="flex items-center gap-2">
                   <span
                     role="button"

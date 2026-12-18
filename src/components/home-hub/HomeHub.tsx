@@ -11,8 +11,7 @@ import { dateStr } from "@/lib/tracker/model";
 import { formatDateVN } from "@/lib/tracker/exams";
 import { useHubState } from "@/lib/home-hub/hubState";
 import { WorkspaceCard } from "./WorkspaceCard";
-import { NetworkCard } from "./NetworkCard";
-import { AutoHotkeyCard } from "./AutoHotkeyCard";
+import { OpsDeckTile } from "./OpsDeck";
 import { UtilitiesCard } from "./UtilitiesCard";
 import { SudokuGame } from "./SudokuGame";
 import { sudokuStatusText } from "./useSudoku";
@@ -68,14 +67,13 @@ export function HomeHub({ onOpenWorkspace }: Props) {
 
         <div className="grid flex-1 auto-rows-min gap-4 lg:grid-cols-6">
           <WorkspaceCard onOpen={onOpenWorkspace} />
-          <NetworkCard state={hub} patch={patch} />
-          <AutoHotkeyCard state={hub} patch={patch} />
           <UtilitiesCard
             state={hub}
             patch={patch}
             onOpenSudoku={() => setSudokuOpen(true)}
             sudokuStatus={sudokuStatus}
           />
+          <OpsDeckTile state={hub} patch={patch} />
         </div>
       </div>
 

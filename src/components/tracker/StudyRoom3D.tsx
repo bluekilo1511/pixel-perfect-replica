@@ -25,6 +25,7 @@ function Fx(props: Parameters<typeof Sparkles>[0]) {
 }
 import * as THREE from "three";
 import { DECORATIONS, type DecorId } from "@/lib/tracker/gamify";
+import { petFaceCanvas, type PetFaceOpts } from "@/lib/tracker/petFacePaint";
 
 /** Diorama study corner: an isometric mini room where owned decorations appear as real objects. */
 
@@ -33,6 +34,12 @@ const FLOOR_D = 4.2;
 const WALL_H = 2.6;
 const BACK_Z = -FLOOR_D / 2; // back wall
 const LEFT_X = -FLOOR_W / 2; // left wall
+
+function canvasTexture(c: HTMLCanvasElement) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 function emojiTexture(emoji: string) {
   const c = document.createElement("canvas");
@@ -44,9 +51,7 @@ function emojiTexture(emoji: string) {
     g.textBaseline = "middle";
     g.fillText(emoji, 64, 68);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return canvasTexture(c);
 }
 
 function woodTexture() {
@@ -202,8 +207,23 @@ function posterTexture() {
 
 /* ---------- shared bits ---------- */
 
-function PetSprite({ emoji, evolving = false }: { emoji: string; evolving?: boolean }) {
-  const tex = useMemo(() => emojiTexture(emoji), [emoji]);
+function PetSprite({
+  emoji,
+  face,
+  evolving = false,
+}: {
+  emoji: string;
+  face?: PetFaceOpts | undefined;
+  evolving?: boolean;
+}) {
+  const { species: fs, tier: ft, mood: fm } = face ?? {};
+  const tex = useMemo(
+    () =>
+      fs
+        ? canvasTexture(petFaceCanvas({ species: fs, tier: ft ?? 0, mood: fm ?? "normal" }))
+        : emojiTexture(emoji),
+    [emoji, fs, ft, fm],
+  );
   return (
     <Float speed={2.2} floatIntensity={0.55} rotationIntensity={0.25}>
       {/* Tier 1 pets carry a faint golden mist — evolution is close. */}
@@ -226,6 +246,32 @@ function PetSprite({ emoji, evolving = false }: { emoji: string; evolving?: bool
         <meshBasicMaterial map={tex} transparent toneMapped={false} />
       </mesh>
     </Float>
+  );
+}
+
+/** Ball of yarn the pet can "bat" — pure set dressing, zero animation cost. */
+function YarnBall({ color = "#f472b6" }: { color?: string }) {
+  return (
+    <group>
+      <mesh castShadow>
+        <sphereGeometry args={[0.14, 14, 12]} />
+        <meshStandardMaterial color={color} roughness={0.95} />
+      </mesh>
+      {/* wrapped strands */}
+      <mesh rotation={[Math.PI / 2.4, 0.4, 0]}>
+        <torusGeometry args={[0.135, 0.012, 6, 24]} />
+        <meshStandardMaterial color="#be185d" roughness={0.95} />
+      </mesh>
+      <mesh rotation={[Math.PI / 3.2, -0.5, 0.3]}>
+        <torusGeometry args={[0.1, 0.012, 6, 20]} />
+        <meshStandardMaterial color="#be185d" roughness={0.95} />
+      </mesh>
+      {/* loose thread trailing away */}
+      <mesh position={[0.22, -0.02, 0.1]} rotation={[0.4, 0.7, 1.2]}>
+        <torusGeometry args={[0.16, 0.008, 5, 24, Math.PI * 1.2]} />
+        <meshStandardMaterial color={color} roughness={0.95} />
+      </mesh>
+    </group>
   );
 }
 
@@ -699,6 +745,7 @@ function Room({
   decor,
   onStow,
   petEmoji,
+  petFace,
   onShelfClick,
   season = "default",
   petEvolving = false,
@@ -706,6 +753,7 @@ function Room({
   decor: DecorId[];
   onStow: (id: DecorId) => void;
   petEmoji: string;
+  petFace?: PetFaceOpts | undefined;
   onShelfClick?: (() => void) | undefined;
   season?: RoomSeason;
   petEvolving?: boolean;
@@ -795,6 +843,17 @@ function Room({
         shadow-camera-top={4}
         shadow-camera-bottom={-4}
       />
+      {/* soft pool of window light on the floorboards */}
+      <mesh position={[-2.1, 0.012, -0.35]} rotation={[-Math.PI / 2, 0, 0.35]}>
+        <circleGeometry args={[0.85, 28]} />
+        <meshBasicMaterial
+          color={S.moonLight}
+          transparent
+          opacity={0.14}
+          toneMapped={false}
+          depthWrite={false}
+        />
+      </mesh>
       <directionalLight position={[5, 6, 4]} intensity={0.4} color="#ffd9a8" />
       <ambientLight intensity={0.5} color={S.ambient} />
       <SeasonExtras season={season} />
@@ -876,6 +935,37 @@ function Room({
             <meshStandardMaterial color={c} roughness={0.7} />
           </RoundedBox>
         ))}
+        {/* pencil cup + scattered notes — study clutter that sells the "phòng học" vibe */}
+        <group position={[0.72, 0, -0.18]}>
+          <mesh position={[0, 1.03, 0]} castShadow>
+            <cylinderGeometry args={[0.075, 0.065, 0.16, 12]} />
+            <meshStandardMaterial color="#4a7fb5" roughness={0.6} />
+          </mesh>
+          {(
+            [
+              ["#f59e0b", 0.03, 0.05],
+              ["#ef4444", -0.02, -0.04],
+              ["#22c55e", 0.0, 0.0],
+            ] as const
+          ).map(([c, x, z], i) => (
+            <mesh key={i} position={[x, 1.16, z]} rotation={[0.08 * (i - 1), 0, 0.1 * (i - 1)]}>
+              <cylinderGeometry args={[0.008, 0.008, 0.22, 6]} />
+              <meshStandardMaterial color={c} roughness={0.7} />
+            </mesh>
+          ))}
+        </group>
+        <mesh position={[-0.15, 0.945, 0.28]} rotation={[0, 0.5, 0]} receiveShadow>
+          <boxGeometry args={[0.34, 0.008, 0.24]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.9} />
+        </mesh>
+        <mesh position={[-0.1, 0.952, 0.3]} rotation={[0, 0.62, 0]}>
+          <boxGeometry args={[0.32, 0.006, 0.22]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.9} />
+        </mesh>
+        {/* tiny succulent on the desk corner */}
+        <group position={[1.02, 0, 0.3]} scale={0.55}>
+          <Plant />
+        </group>
         {has("lamp") && (
           <Clickable id="lamp" position={[-1.35, 0.945, 0]} onStow={onStow}>
             <DeskLamp />
@@ -901,7 +991,29 @@ function Room({
           <meshStandardMaterial color="#3f3f46" roughness={0.6} />
         </mesh>
       </group>
-      <PetSprite emoji={petEmoji} evolving={petEvolving} />
+      <PetSprite emoji={petEmoji} face={petFace} evolving={petEvolving} />
+      {/* yarn ball on the rug edge — the pet's favorite toy */}
+      <group position={[1.75, 0.02, 0.75]} rotation={[0, 0.6, 0]}>
+        <YarnBall />
+      </group>
+      {/* tiny star decals on the back wall */}
+      {(
+        [
+          [-2.2, 2.28, 0.09],
+          [-0.4, 2.42, 0.07],
+          [2.1, 2.3, 0.08],
+        ] as const
+      ).map(([x, y, r], i) => (
+        <mesh key={i} position={[x, y, BACK_Z + 0.07]}>
+          <circleGeometry args={[r, 5]} />
+          <meshBasicMaterial
+            color={i === 1 ? "#fde68a" : "#c4b5fd"}
+            transparent
+            opacity={0.85}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
       {has("plant") && (
         <Clickable id="plant" position={[2.65, 0, -1.55]} onStow={onStow}>
           <Plant />
@@ -1081,6 +1193,7 @@ export function StudyRoom3D({
   decor,
   onStow,
   petEmoji,
+  petFace,
   onShelfClick,
   season = roomSeason(),
   batterySaver = false,
@@ -1089,23 +1202,37 @@ export function StudyRoom3D({
   decor: DecorId[];
   onStow: (id: DecorId) => void;
   petEmoji: string;
+  petFace?: PetFaceOpts | undefined;
   onShelfClick?: () => void;
   season?: RoomSeason;
   batterySaver?: boolean;
   petEvolving?: boolean;
 }) {
-  // Stop the render loop entirely while the tab is hidden (saves CPU/GPU/RAM).
+  // Stop the render loop entirely while the tab is hidden or the canvas is
+  // scrolled out of view (saves CPU/GPU/RAM — r3f "always" would keep drawing).
   const [tabHidden, setTabHidden] = useState(false);
+  const [offscreen, setOffscreen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const el = wrapRef.current;
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => {
+      setOffscreen(!entry?.isIntersecting);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
+  const paused = tabHidden || offscreen;
   return (
-    <div className="h-48 w-full">
+    <div ref={wrapRef} className="h-48 w-full">
       <Boundary fallback={<EmojiFallback decor={decor} onStow={onStow} />}>
         <Canvas
-          frameloop={tabHidden ? "never" : "always"}
+          frameloop={paused ? "never" : "always"}
           dpr={batterySaver ? 1 : [1, 2]}
           shadows={!batterySaver}
           gl={{ alpha: true, antialias: !batterySaver }}
@@ -1119,6 +1246,7 @@ export function StudyRoom3D({
               decor={decor}
               onStow={onStow}
               petEmoji={petEmoji}
+              petFace={petFace}
               onShelfClick={onShelfClick}
               season={season}
               petEvolving={petEvolving}

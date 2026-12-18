@@ -7,19 +7,35 @@ import {
   deduceEisenhower,
   editTask,
   EISENHOWER_META,
+  isChoreTask,
+  KIND_META,
+  PICKABLE_KINDS,
   PRIORITY_META,
   removeSubtask,
   setTaskEisenhower,
+  setTaskMood,
   setTaskNotes,
+  setTaskSubject,
   syncedPriority,
   QUADRANT_PRIORITY,
   toggleSubtask,
   type EisenhowerQuadrant,
+  type TaskKind,
 } from "@/lib/tracker/model";
 import { pinTaskAsWeekGoal } from "@/lib/tracker/goals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInputVN } from "./DateInputVN";
+import { SubjectOptions } from "./SubjectOptions";
+import { MidBreakButton } from "./MidBreakButton";
 import { requestTimerFullscreen } from "./TimerFullscreen";
+
+const MOODS = [
+  { v: 1, emoji: "😄", label: "Đã hăng!" },
+  { v: 2, emoji: "🙂", label: "Ổn áp" },
+  { v: 3, emoji: "😐", label: "Hơi mệt" },
+  { v: 4, emoji: "😪", label: "Kiệt sức" },
+] as const;
 
 interface Props {
   taskId: string;
@@ -58,6 +74,7 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
 
   const isRunning = activeTaskId === task.id;
   const locked = task.completed;
+  const editable = !locked && !task.rewardClaimed;
   const remainingSecs = isRunning
     ? (timer?.remaining ?? task.remainingSeconds) || task.minutes * 60
     : task.remainingSeconds || task.minutes * 60;
@@ -144,6 +161,73 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
             )}
           </div>
         </div>
+
+        {/* Quick edit: kind / minutes / date / subject — same fields as the main task row editor */}
+        {editable && (
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              className="h-9 rounded-md border border-input bg-popover px-2 text-sm"
+              value={task.kind}
+              onChange={(e) => {
+                if (isRunning) pauseTimer();
+                update(
+                  (d) => editTask(d, task.id, { kind: e.target.value as TaskKind }) ?? d,
+                );
+              }}
+              aria-label="Loại nhiệm vụ"
+            >
+              {(Object.keys(KIND_META) as TaskKind[])
+                .filter((k) => PICKABLE_KINDS.includes(k) || k === task.kind)
+                .map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_META[k].emoji} {KIND_META[k].label}
+                  </option>
+                ))}
+            </select>
+            <Input
+              type="number"
+              min={0}
+              className="h-9"
+              value={editMinutes}
+              onChange={(e) => setEditMinutes(Math.max(0, +e.target.value))}
+              onBlur={() => {
+                if (editMinutes !== task.minutes && editMinutes >= 0) {
+                  if (isRunning) pauseTimer();
+                  update((d) => editTask(d, task.id, { minutes: editMinutes }) ?? d);
+                }
+              }}
+              aria-label="Số phút"
+              title="Số phút — Enter hoặc rời ô để lưu"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              }}
+            />
+            <DateInputVN
+              className="h-9"
+              value={task.date}
+              onChange={(iso) => {
+                if (isRunning) pauseTimer();
+                update((d) => editTask(d, task.id, { date: iso }) ?? d);
+              }}
+              ariaLabel="Ngày"
+            />
+            <select
+              className="h-9 rounded-md border border-input bg-popover px-2 text-sm"
+              value={task.subject ?? ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                update((d) => {
+                  const edited = editTask(d, task.id, {}) ?? d;
+                  return setTaskSubject(edited, task.id, v || null) ?? edited;
+                });
+              }}
+              aria-label="Môn học"
+            >
+              <option value="">— môn? —</option>
+              <SubjectOptions subjects={data.subjects} current={task.subject} />
+            </select>
+          </div>
+        )}
 
         {/* Priority = Eisenhower quadrant (one choice) */}
         <div className="space-y-1.5">
@@ -362,6 +446,28 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
           </div>
         )}
 
+        {/* Mood after finishing (same as the main task row) */}
+        {task.minutes > 0 && locked && (
+          <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-muted/20 px-3 py-2">
+            <span className="text-xs text-muted-foreground">Cảm xúc sau buổi học:</span>
+            <span className="flex items-center gap-0.5" role="group" aria-label="Cảm xúc">
+              {MOODS.map((m) => (
+                <button
+                  key={m.v}
+                  type="button"
+                  title={m.label}
+                  aria-label={m.label}
+                  aria-pressed={task.mood === m.v}
+                  onClick={() => update((d) => setTaskMood(d, task.id, m.v))}
+                  className={`rounded-full px-1 text-base transition ${task.mood === m.v ? "bg-secondary" : "opacity-40 hover:opacity-100"}`}
+                >
+                  {m.emoji}
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
+
         {/* Timer Controls */}
         {task.minutes > 0 && !locked && (
           <div className="rounded-xl border border-border/80 bg-secondary/20 p-3 space-y-2">
@@ -377,6 +483,9 @@ export function TaskDetailInspector({ taskId, onClose }: Props) {
                   <Button size="sm" variant="secondary" className="flex-1" onClick={pauseTimer}>
                     ⏸ Tạm dừng
                   </Button>
+                  {!isChoreTask(task) && (
+                    <MidBreakButton task={task} variant="secondary" compact className="gap-1" />
+                  )}
                   <Button size="sm" variant="outline" onClick={requestTimerFullscreen}>
                     ⛶ Toàn màn hình
                   </Button>

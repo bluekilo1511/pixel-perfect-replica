@@ -3,10 +3,11 @@ import { toast } from "sonner";
 import { useTracker } from "@/lib/tracker/store";
 import { dateStr, isChoreTask, isStudyTask, xpForLevel } from "@/lib/tracker/model";
 import { compressImage } from "@/lib/tracker/image";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderSync } from "lucide-react";
 
 export type WorkspaceTab =
   | "today"
+  | "kingdom"
   | "study_hub"
   | "fitness"
   | "meditation"
@@ -21,7 +22,7 @@ export type WorkspaceTab =
   | "study_maps"
   | "pet"
   | "shop"
-  | "market"
+  | "fish"
   | "forge"
   | "casino"
   | "observatory"
@@ -55,7 +56,7 @@ export function WorkspaceSidebar({
   onToggleCollapsed,
   onGoHome,
 }: Props) {
-  const { data, update, status, fileName } = useTracker();
+  const { data, update, status, fileName, changeFile } = useTracker();
   const fileRef = useRef<HTMLInputElement>(null);
   const today = dateStr();
   const pendingToday = data.tasks.filter((t) => t.date === today && !t.completed);
@@ -117,19 +118,7 @@ export function WorkspaceSidebar({
     {
       title: "Vương quốc & Hệ thống",
       items: [
-        {
-          id: "pet",
-          label: "Vương quốc",
-          icon: "🏰",
-          subItems: [
-            { id: "pet", label: "Pet & Phòng", icon: "🐱" },
-            { id: "shop", label: "Cửa hàng & Tủ đồ", icon: "🛒" },
-            { id: "market", label: "Chợ Hư Không", icon: "🌌" },
-            { id: "forge", label: "Lò Giả Kim", icon: "⚗️" },
-            { id: "casino", label: "Sòng bạc", icon: "🎰" },
-            { id: "observatory", label: "Đài Thiên Văn", icon: "🔭" },
-          ],
-        },
+        { id: "kingdom", label: "Vương quốc", icon: "🏰" },
         { id: "stats", label: "Thống kê & Giờ vàng", icon: "📈" },
         {
           id: "chronicle",
@@ -412,7 +401,17 @@ export function WorkspaceSidebar({
               />
               <span className="truncate">{fileName ?? "Tự động lưu"}</span>
             </span>
-            <span className="shrink-0 opacity-60">v2.0</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                title="Đổi file dữ liệu"
+                onClick={changeFile}
+                className="rounded p-0.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground"
+              >
+                <FolderSync className="size-3" />
+              </button>
+              <span className="opacity-60">v2.0</span>
+            </span>
           </div>
         )}
         <button

@@ -195,6 +195,9 @@ export const CONSUMABLES: Record<
   cake: { emoji: "🍰", name: "Bánh thưởng", price: 5, hunger: 40, happiness: 5 },
   yarn: { emoji: "🧶", name: "Cuộn len", price: 4, hunger: 0, happiness: 20 },
   ball: { emoji: "⚽", name: "Bóng nảy", price: 8, hunger: 0, happiness: 40 },
+  donut: { emoji: "🍩", name: "Bánh donut", price: 6, hunger: 35, happiness: 10 },
+  plush: { emoji: "🧸", name: "Gấu bông", price: 7, hunger: 0, happiness: 35 },
+  balloon: { emoji: "🎈", name: "Bóng bay", price: 10, hunger: 0, happiness: 50 },
 };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));

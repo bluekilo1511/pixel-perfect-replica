@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>PetFace Preview</title>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#0b0f1a; color:#e5e9f5; padding:24px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { color:#8b93ad; font-size:13px; margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+  .card { background:#121828; border:1px solid #232c44; border-radius:14px; padding:12px; text-align:center; }
+  .card canvas { width:180px; height:180px; image-rendering:auto; }
+  .card h2 { font-size:14px; margin:8px 0 2px; }
+  .card .meta { font-size:11px; color:#8b93ad; }
+  .moods { display:flex; gap:6px; justify-content:center; margin-top:8px; }
+  .moods canvas { width:72px; height:72px; }
+  .lbl { font-size:10px; color:#8b93ad; }
+</style>
+</head>
+<body>
+<h1>🐾 PetFace Preview</h1>
+<p class="sub">5 loài × 3 tier × 4 mood — vẽ bằng đúng engine canvas thật. Mỗi cột nhỏ là 1 mood (hưng phấn / thường / đói / hờn). Canvas to ở trên là tier cuối.</p>
+<div id="app" class="grid"></div>
+<script type="module">
+import { drawPetFace } from "/src/lib/tracker/petFacePaint.ts";
+
+const SPECIES = [
+  ["cat", "Mèo"], ["lizard", "Thằn Lằn"], ["dog", "Cún"], ["owl", "Cú"], ["whale", "Cá Voi"],
+];
+const MOODS = [
+  ["excited", "Hưng phấn"], ["normal", "Thường"], ["hungry", "Đói"], ["sulky", "Hờn"],
+];
+const TIERS = [0, 1, 2];
+const SIZE = 256;
+
+const app = document.getElementById("app");
+const anims = [];
+
+for (const [sp, name] of SPECIES) {
+  for (const tier of TIERS) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = SIZE;
+    const ctx = cv.getContext("2d");
+    card.appendChild(cv);
+    const h = document.createElement("h2");
+    h.textContent = `${name} · Tier ${tier + 1}`;
+    card.appendChild(h);
+    const moods = document.createElement("div");
+    moods.className = "moods";
+    const small = MOODS.map(([m, label]) => {
+      const wrap = document.createElement("div");
+      const sc = document.createElement("canvas");
+      sc.width = sc.height = SIZE;
+      wrap.appendChild(sc);
+      const l = document.createElement("div");
+      l.className = "lbl";
+      l.textContent = label;
+      wrap.appendChild(l);
+      moods.appendChild(wrap);
+      return { canvas: sc, mood: m };
+    });
+    card.appendChild(moods);
+    app.appendChild(card);
+    anims.push({ ctx, sp, tier, mood: "normal" }, ...small.map(s => ({ ctx: s.canvas.getContext("2d"), sp, tier, mood: s.mood })));
+  }
+}
+
+let raf = 0;
+const loop = (now) => {
+  const t = now / 1000;
+  for (const a of anims) drawPetFace(a.ctx, { species: a.sp, tier: a.tier, mood: a.mood }, t);
+  raf = requestAnimationFrame(loop);
+};
+raf = requestAnimationFrame(loop);
+</script>
+</body>
+</html>

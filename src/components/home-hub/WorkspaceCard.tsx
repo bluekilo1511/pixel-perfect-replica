@@ -35,7 +35,7 @@ export function WorkspaceCard({ onOpen }: Props) {
       icon="📚"
       title="Không gian Học tập & Đời sống"
       subtitle="Nhiệm vụ, sổ điểm, tập luyện, thiền, việc vặt"
-      className="lg:col-span-4 lg:row-span-2"
+      className="lg:col-span-3 lg:row-span-2"
     >
       <button
         type="button"

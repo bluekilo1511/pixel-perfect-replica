@@ -1,21 +1,31 @@
 import type { ReactNode } from "react";
 
 interface Props {
-  icon: string;
+  icon: ReactNode;
   title: string;
   subtitle?: string;
   action?: ReactNode;
   className?: string;
+  onClick?: () => void;
   children: ReactNode;
 }
 
 /** Shared Bento tile shell for every Home Hub card. */
-export function HubCard({ icon, title, subtitle, action, className = "", children }: Props) {
+export function HubCard({
+  icon,
+  title,
+  subtitle,
+  action,
+  className = "",
+  onClick,
+  children,
+}: Props) {
   return (
     <section
-      className={`flex min-w-0 flex-col rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm backdrop-blur-md ${className}`}
+      onClick={onClick}
+      className={`flex min-w-0 flex-col rounded-3xl border border-border/70 bg-card/80 p-5 shadow-sm backdrop-blur-md ${onClick ? "cursor-pointer transition hover:border-primary/40 hover:shadow-md" : ""} ${className}`}
     >
-      <header className="mb-4 flex items-start justify-between gap-3">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/12 text-xl">
             {icon}

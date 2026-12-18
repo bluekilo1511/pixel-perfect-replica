@@ -102,7 +102,9 @@ function AppInner() {
  * the pet Pomodoro and shortcut listeners keep running while the hub is shown.
  */
 function AppShell() {
-  const [view, setView] = useState<"hub" | "workspace">("hub");
+  // Opens straight into the workspace (Today tab = daily tasks). The Home Hub
+  // stays reachable via the workspace's back/home button — no landing screen.
+  const [view, setView] = useState<"hub" | "workspace">("workspace");
   useEffect(() => {
     // Shortcuts (Ctrl+K, 1–7) and "open task" events jump into the workspace.
     const toWorkspace = () => setView("workspace");

@@ -1774,6 +1774,142 @@ html.fx-lite button.bg-primary:not(:disabled)::after {
   }
 }
 
+/* Ambient life for the expedition scene: butterflies, drifting spores,
+   sun rays, milestone signposts — all pure CSS, gated by batterySaver. */
+.exp-butterfly {
+  animation: exp-flutter 9s ease-in-out infinite;
+}
+@keyframes exp-flutter {
+  0% {
+    transform: translate(0, 0) rotate(-8deg);
+  }
+  25% {
+    transform: translate(9vw, -4vh) rotate(10deg);
+  }
+  50% {
+    transform: translate(17vw, 2vh) rotate(-6deg);
+  }
+  75% {
+    transform: translate(8vw, -6vh) rotate(8deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(-8deg);
+  }
+}
+.exp-spore {
+  animation: exp-spore 7s linear infinite;
+  opacity: 0;
+}
+@keyframes exp-spore {
+  0% {
+    opacity: 0;
+    transform: translateY(0) translateX(0);
+  }
+  15% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-90px) translateX(14px);
+  }
+}
+.exp-rays {
+  animation: exp-rays-spin 40s linear infinite;
+  transform-origin: center;
+}
+@keyframes exp-rays-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.exp-signpost {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
+}
+.exp-golden {
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.95))
+    drop-shadow(0 0 22px rgba(251, 191, 36, 0.5));
+}
+
+/* Kingdom map ambience: bobbing boat, forge smoke puffs */
+.kingdom-bob {
+  animation: kingdom-bob 3.2s ease-in-out infinite;
+}
+@keyframes kingdom-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+.kingdom-smoke {
+  animation: kingdom-smoke 2.8s ease-out infinite;
+  opacity: 0;
+}
+@keyframes kingdom-smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-52px) scale(1.6);
+  }
+}
+
+/* Node-map energy links — dashes flow along each edge */
+.kingdom-edge {
+  animation: kingdom-edge-flow 5s linear infinite;
+}
+@keyframes kingdom-edge-flow {
+  to {
+    stroke-dashoffset: -38;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kingdom-edge {
+    animation: none;
+  }
+}
+
+/* OPS DECK matrix rain — single falling glyphs per column, pure CSS */
+.ops-matrix-glyph {
+  animation-name: ops-matrix-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  font-family: ui-monospace, monospace;
+  will-change: transform;
+}
+@keyframes ops-matrix-fall {
+  0% {
+    transform: translateY(-12vh);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  92% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(112vh);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ops-matrix-glyph {
+    animation: none;
+    opacity: 0.15;
+  }
+}
+
 /* --- Focus mode: fullscreen pinned countdown ------------------------------- */
 .focus-star {
   opacity: 0.25;

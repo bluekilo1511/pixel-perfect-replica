@@ -2,7 +2,8 @@
  * Study-session helpers: mid-session breaks and merging two study tasks
  * ("ca") that were created separately by mistake.
  */
-import type { AppData, Task } from "./model";
+import { shiftDate } from "./gamify";
+import { uid, type AppData, type Task } from "./model";
 
 /** Length of one mid-session break, in minutes (adjustable on the break banner). */
 export const MID_BREAK_MINUTES = 5;
@@ -85,6 +86,38 @@ export function mergeStudyTasks(
   const interruptions = list.reduce((s, t) => s + (t.interruptions ?? 0), 0);
   const minutes = list.reduce((s, t) => s + t.minutes, 0);
 
+  // Pinned tasks are recurring daily templates — merging must NOT rewrite the
+  // template (minutes/title would leak into every future day). The merged task
+  // becomes a one-day, unpinned session, and each pinned source is parked one
+  // day FORWARD so it resurfaces the day after the merged session with its
+  // original plan. Parking backward does not work: ensureDailyPins runs every
+  // 20s and migrates any pinned task dated before today, which would resurrect
+  // the template the same day (or drop it on a title+kind dedupe hit).
+  const pinnedSources = list.filter((t) => t.pinned);
+  const hasPinned = pinnedSources.length > 0;
+  const parkedTemplates: Task[] = pinnedSources.map((t) => {
+    const planMin = t.plannedMinutes ?? t.minutes;
+    const {
+      plannedMinutes: _pm,
+      midBreaks: _mb,
+      completedAt: _ca,
+      rewardClaimed: _rr,
+      ...rest
+    } = t;
+    return {
+      ...rest,
+      id: uid("task"),
+      date: shiftDate(t.date, 1),
+      pinned: true,
+      completed: false,
+      completedAt: null,
+      rewardClaimed: false,
+      minutes: planMin,
+      remainingSeconds: planMin * 60,
+      ...(t.subtasks ? { subtasks: t.subtasks.map((s) => ({ ...s, completed: false })) } : {}),
+    };
+  });
+
   let merged: Task = {
     ...primary,
     title,
@@ -93,7 +126,7 @@ export function mergeStudyTasks(
     ...(subtasks.length ? { subtasks } : {}),
     ...(notes ? { notes } : {}),
     ...(interruptions > 0 ? { interruptions } : {}),
-    ...(list.some((t) => t.pinned) ? { pinned: true } : {}),
+    ...(hasPinned ? { pinned: false } : {}),
   };
 
   if (primary.completed) {
@@ -134,9 +167,12 @@ export function mergeStudyTasks(
     data: {
       ...data,
       sessionLog,
-      tasks: data.tasks
-        .filter((t) => !restIds.has(t.id))
-        .map((t) => (t.id === primary.id ? merged : t)),
+      tasks: [
+        ...data.tasks
+          .filter((t) => !restIds.has(t.id))
+          .map((t) => (t.id === primary.id ? merged : t)),
+        ...parkedTemplates,
+      ],
     },
   };
 }

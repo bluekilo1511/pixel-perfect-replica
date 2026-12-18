@@ -3,6 +3,7 @@ import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
 import { dateStr } from "@/lib/tracker/model";
 import { REMINDER_LEAD_MINUTES, dueReminders, pruneFiredKeys } from "@/lib/tracker/reminders";
+import { loadSession } from "@/lib/tracker/sessionPersist";
 import { ting } from "@/lib/tracker/effects";
 
 const STORE_KEY = "ttp-reminders-fired";
@@ -42,7 +43,9 @@ export function TaskReminders() {
       const set = new Set(loaded);
 
       // Seed any task reminder that expired more than 15 mins ago as already handled
-      // to completely prevent notification storms upon initial page load
+      // to completely prevent notification storms upon initial page load —
+      // but tell the user once what was missed instead of dropping it silently.
+      const missed: string[] = [];
       for (const t of data.tasks) {
         if (t.date === today && t.remindAt) {
           const [h, m] = t.remindAt.split(":").map(Number);
@@ -50,12 +53,19 @@ export function TaskReminders() {
             const rMin = h * 60 + (m ?? 0);
             if (nowMin - rMin > 15) {
               set.add(`${t.id}@${today}`);
+              missed.push(t.title);
             }
           }
         }
       }
       firedRef.current = set;
       saveFired([...set]);
+      if (missed.length) {
+        toast.info(`⏰ Lỡ ${missed.length} lời nhắc`, {
+          description: missed.slice(0, 3).join(" · ") + (missed.length > 3 ? "…" : ""),
+          duration: 8000,
+        });
+      }
     }
 
     const check = () => {
@@ -68,6 +78,11 @@ export function TaskReminders() {
       // Look back at most 15 minutes
       const due = dueReminders(data.tasks, curToday, curMin, fired, 15, REMINDER_LEAD_MINUTES);
       if (!due.length) return;
+
+      // Don't interrupt a running Pomodoro / auto-break — deferred reminders
+      // stay unfired and will still pop right after the session ends.
+      const sess = loadSession();
+      if (sess.endAt != null || sess.breakEndAt != null) return;
 
       for (const r of due) {
         fired.add(r.key);

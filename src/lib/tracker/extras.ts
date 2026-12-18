@@ -104,6 +104,11 @@ const TIER_FORM: Record<Species, [string, string, string]> = {
 export const TIER_BADGE = ["🌱", "🛡️", "✨"];
 export const tierOf = (petLevel: number) => (petLevel >= 6 ? 2 : petLevel >= 3 ? 1 : 0);
 export const petTitle = (pet: PetState) => TIERS[pet.species][tierOf(pet.petLevel)];
+/** Heading/label form: custom nickname + canonical tier title, e.g. "Bông · Mèo Đen Bí Ẩn". */
+export const petDisplayName = (pet: PetState) =>
+  pet.petName ? `${pet.petName} · ${petTitle(pet)}` : petTitle(pet);
+/** Prose form (diaries, manifestos): prefer the nickname, fall back to the title. */
+export const petCallName = (pet: PetState) => pet.petName || petTitle(pet);
 /** The emoji shown everywhere — final tier swaps in the evolved form. */
 export const petEmoji = (pet: PetState) => TIER_FORM[pet.species][tierOf(pet.petLevel)];
 

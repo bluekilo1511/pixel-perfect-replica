@@ -31,3 +31,6 @@ dist-ssr
 *.sln
 *.sw?
 pnpm-lock.yaml
+
+# Electron builder output
+release/

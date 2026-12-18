@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTracker } from "@/lib/tracker/store";
 import { toast } from "sonner";
 import { RAID_HP, raidStatus } from "@/lib/tracker/quests";
@@ -13,9 +14,11 @@ import {
   TIER_BADGE,
   tierOf,
 } from "@/lib/tracker/extras";
-import { moodOf, MOOD_META } from "@/lib/tracker/gamify";
-import { WATER_GOAL, dateStr } from "@/lib/tracker/model";
+import { moodOf, MOOD_META, SPECIES } from "@/lib/tracker/gamify";
+import { isChoreTask, WATER_GOAL, dateStr } from "@/lib/tracker/model";
 import { requestTimerFullscreen } from "./TimerFullscreen";
+import { MidBreakButton } from "./MidBreakButton";
+import { CompleteTaskDialog } from "./CompleteTaskDialog";
 import { matchSubject } from "@/lib/tracker/tkb";
 import { Button } from "@/components/ui/button";
 
@@ -27,6 +30,7 @@ export function CompanionZenHud({ onSelectTask }: Props) {
   const { data, update, timer, startTimer, pauseTimer, resetTimer, finish, drinkWater } =
     useTracker();
   const activeTaskId = timer?.taskId ?? null;
+  const [finishOpen, setFinishOpen] = useState(false);
   const today = dateStr();
   const focusToday = data.dailyStats[today]?.focusMin ?? 0;
   const pet = data.petState;
@@ -107,8 +111,10 @@ export function CompanionZenHud({ onSelectTask }: Props) {
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-bold text-sm">{pet.petName || "Pet cưng"}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{petTitle(pet)}</p>
+              <p className="truncate font-bold text-sm">{pet.petName || petTitle(pet)}</p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {pet.petName ? petTitle(pet) : SPECIES[pet.species].name}
+              </p>
               {/* XP bar */}
               <div className="mt-1.5 space-y-0.5">
                 <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -199,10 +205,18 @@ export function CompanionZenHud({ onSelectTask }: Props) {
                         >
                           ⏸ Dừng
                         </Button>
+                        {!isChoreTask(nextTask) && (
+                          <MidBreakButton
+                            task={nextTask}
+                            variant="secondary"
+                            compact
+                            className="gap-1"
+                          />
+                        )}
                         <Button
                           size="sm"
                           className="h-8 text-xs font-semibold px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-                          onClick={() => finish(nextTask.id, true)}
+                          onClick={() => setFinishOpen(true)}
                           title="Hoàn thành nhiệm vụ sớm & nhận thưởng"
                         >
                           ✓ Xong
@@ -239,7 +253,7 @@ export function CompanionZenHud({ onSelectTask }: Props) {
                           size="sm"
                           variant="outline"
                           className="h-8 text-xs px-2.5"
-                          onClick={() => finish(nextTask.id, false)}
+                          onClick={() => setFinishOpen(true)}
                           title="Đánh dấu hoàn thành"
                         >
                           ✓ Xong
@@ -278,6 +292,20 @@ export function CompanionZenHud({ onSelectTask }: Props) {
           💧 Uống nước, 🎯 mục tiêu tuần và ⚔️ boss ở Tổng quan · 🧭 thám hiểm ở Vương quốc › Pet
         </p>
       </div>
+
+      <CompleteTaskDialog
+        open={finishOpen}
+        onOpenChange={setFinishOpen}
+        task={nextTask ?? null}
+        timerElapsedSeconds={
+          nextTask && nextSecs < nextTask.minutes * 60
+            ? nextTask.minutes * 60 - nextSecs
+            : undefined
+        }
+        onConfirm={(actualMin) => {
+          if (nextTask) finish(nextTask.id, true, actualMin);
+        }}
+      />
     </aside>
   );
 }

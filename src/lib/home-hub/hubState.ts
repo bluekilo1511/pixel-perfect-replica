@@ -11,6 +11,10 @@ export interface HubState {
   warpOn: boolean;
   vpnOn: boolean;
   vpnRegion: string;
+  /** Absolute path of the VPN .exe launched by the "VPN đổi vùng" toggle. */
+  vpnExe: string;
+  /** Folder scanned for .ahk scripts (e.g. D:\Scripts). */
+  ahkFolder: string;
   scripts: AhkScript[];
   docsPath: string;
 }
@@ -26,6 +30,8 @@ export const DEFAULT_HUB_STATE: HubState = {
   warpOn: false,
   vpnOn: false,
   vpnRegion: "sg",
+  vpnExe: "",
+  ahkFolder: "D:\\Scripts",
   scripts: [
     { id: "s1", name: "Gõ tắt tiếng Việt", path: "C:\\Scripts\\hotstrings.ahk", enabled: true },
     {

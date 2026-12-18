@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 import { useTracker } from "@/lib/tracker/store";
 import { KIND_META } from "@/lib/tracker/model";
-import { ACCESSORIES, ACCESSORY_UI, moodOf, SPECIES } from "@/lib/tracker/gamify";
+import { ACCESSORIES, ACCESSORY_UI, moodOf } from "@/lib/tracker/gamify";
 import { PetAura } from "./PetAura";
-import { accessoryClass, petEmoji } from "@/lib/tracker/extras";
+import { accessoryClass, petCallName, petDisplayName, petEmoji } from "@/lib/tracker/extras";
 import { timerPetState } from "@/lib/tracker/timerPet";
 import { addScratch, promoteScratch, removeScratch } from "@/lib/tracker/scratch";
 import { dateStr } from "@/lib/tracker/model";
@@ -430,7 +430,7 @@ export function TimerFullscreen() {
             </span>
             <div className="text-left text-xs">
               <div className="flex items-center gap-1.5 font-medium text-white/90">
-                <span>{SPECIES[pet.species].name}</span>
+                <span>{petDisplayName(pet)}</span>
                 <span className="rounded bg-white/10 px-1 py-0.2 text-[10px] text-white/60">
                   Lv.{pet.petLevel}
                 </span>
@@ -572,7 +572,7 @@ export function TimerFullscreen() {
       <SecretManifestoModal
         open={manifestoOpen}
         onClose={() => setManifestoOpen(false)}
-        petName={pet.petName || SPECIES[pet.species].name}
+        petName={petCallName(pet)}
       />
 
       <CompleteTaskDialog

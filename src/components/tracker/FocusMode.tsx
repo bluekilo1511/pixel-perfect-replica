@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
-import {
-  ACCESSORIES,
-  ACCESSORY_UI,
-  MOOD_META,
-  moodOf,
-  SPECIES,
-  type PetState,
-} from "@/lib/tracker/gamify";
+import { ACCESSORIES, ACCESSORY_UI, MOOD_META, moodOf, type PetState } from "@/lib/tracker/gamify";
 import { PetAura } from "./PetAura";
-import { accessoryClass, petEmoji } from "@/lib/tracker/extras";
+import { accessoryClass, petCallName, petEmoji } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
 import { BreathWidget } from "@/components/tracker/BreathWidget";
 import { SecretManifestoModal } from "./SecretManifestoModal";
@@ -203,8 +196,7 @@ export function FocusMode({
             </span>
 
             <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-1.5 text-xs text-white/70 backdrop-blur-md">
-              {MOOD_META[mood].face} {SPECIES[pet.species].name} đang canh chừng để bạn không xao
-              nhãng…
+              {MOOD_META[mood].face} {petCallName(pet)} đang canh chừng để bạn không xao nhãng…
             </div>
           </div>
 
@@ -254,7 +246,7 @@ export function FocusMode({
       <SecretManifestoModal
         open={manifestoOpen}
         onClose={() => setManifestoOpen(false)}
-        petName={pet.petName || SPECIES[pet.species].name}
+        petName={petCallName(pet)}
       />
     </div>
   );

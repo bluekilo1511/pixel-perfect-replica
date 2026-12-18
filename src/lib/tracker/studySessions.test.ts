@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultData, makeTask, migrate, type AppData } from "./model";
+import { defaultData, ensureDailyPins, makeTask, migrate, type AppData } from "./model";
 import {
   mergeStudyTasks,
   mergeSuggestions,
@@ -82,6 +82,36 @@ describe("gộp ca", () => {
     expect(mergeStudyTasks(data, [a.id, c.id]).ok).toBe(false);
     expect(mergeStudyTasks(data, [a.id, d.id]).ok).toBe(false);
     expect(mergeStudyTasks(data, [a.id]).ok).toBe(false);
+  });
+  it("gộp ca ghim không làm hỏng template hàng ngày", () => {
+    const a = { ...makeTask("Tiếng Anh", "pomodoro", 45, day), pinned: true };
+    const b = makeTask("Toán", "pomodoro", 15, day);
+    const r = mergeStudyTasks(withTasks(a, b), [a.id, b.id]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // merged = phiên hôm nay, không ghim, đủ 60p
+    const merged = r.data.tasks.find((t) => t.id === a.id)!;
+    expect(merged.minutes).toBe(60);
+    expect(merged.pinned).toBe(false);
+    // template ghim được đậu lại ngày mai — phiên sau merge xong mới quay lại nguyên 45p
+    const tpl = r.data.tasks.find((t) => t.id !== a.id && t.pinned)!;
+    expect(tpl.title).toBe("Tiếng Anh");
+    expect(tpl.minutes).toBe(45);
+    expect(tpl.date).toBe("2026-12-16");
+    expect(tpl.completed).toBe(false);
+    expect(tpl.remainingSeconds).toBe(45 * 60);
+
+    // ensureDailyPins chạy liên tục trong ngày không được hồi sinh template hôm nay
+    const sameDay = ensureDailyPins(r.data, day);
+    expect(
+      sameDay.tasks.filter((t) => t.pinned && t.date === day && t.title === "Tiếng Anh"),
+    ).toHaveLength(0);
+    // sang ngày mai template xuất hiện lại đúng kế hoạch
+    const nextDay = ensureDailyPins(sameDay, "2026-12-16");
+    const back = nextDay.tasks.find((t) => t.pinned && t.title === "Tiếng Anh")!;
+    expect(back.date).toBe("2026-12-16");
+    expect(back.minutes).toBe(45);
+    expect(back.completed).toBe(false);
   });
   it("gợi ý gộp các ca cùng môn", () => {
     const a = makeTask("A", "pomodoro", 20, day, { subject: "Hóa học" });

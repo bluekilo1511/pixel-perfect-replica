@@ -82,6 +82,33 @@ import {
 import { loadCustomChime } from "./chimeStore";
 import { CAPSULE_INTERVAL_MS, lastSnapshotAt, saveSnapshot } from "./timeCapsule";
 import { createFile, createWriter, downloadData, openFile, type Handle } from "./storage";
+import { getDesktop, type DesktopBridge } from "@/lib/home-hub/desktopBridge";
+
+/** Adapts the Electron JSON-file IPC into the same Handle shape the web FSA uses. */
+function desktopHandle(d: NonNullable<DesktopBridge["data"]>, name: string, text: string): Handle {
+  return {
+    name,
+    getFile: async () => new File([text], name, { type: "application/json" }),
+    createWritable: async () => ({
+      write: async (data: string) => {
+        await d.write(data);
+      },
+      close: async () => {},
+    }),
+  };
+}
+
+const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
+
+/** Browser fallback: mirror the last session's data so reopening the app skips the file picker. */
+const CACHE_KEY = "ttp:auto-data:v1";
+const cacheWrite = (d: AppData) => {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(d));
+  } catch {
+    /* quota / private mode -> ignore */
+  }
+};
 
 /** True only when the user cancelled the file picker. */
 const isAbort = (e: unknown): boolean =>
@@ -109,6 +136,8 @@ interface Store {
   update: (fn: (d: AppData) => AppData) => void;
   open: () => Promise<void>;
   create: () => Promise<void>;
+  /** Back to the Welcome screen so another file (or offline mode) can be picked. */
+  changeFile: () => void;
   startOffline: () => void;
   startAdmin: () => void;
   adminBoost: (kind: AdminBoostKind, amount: number) => void;
@@ -285,8 +314,81 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     setReady(true);
   };
 
+  /** Reads the on-disk JSON file through the Electron bridge; null when unavailable. */
+  const readDesktopFile = async () => {
+    const d = getDesktop()?.data;
+    if (!d) return null;
+    const full = await d.path();
+    const name = baseName(full);
+    const text = await d.read();
+    let raw: unknown = null;
+    if (text && text.trim()) {
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        raw = null; // corrupt file -> boot fresh; next save rewrites it
+      }
+    }
+    return { raw, name, handle: desktopHandle(d, name, text ?? "") };
+  };
+
+  // Desktop (Electron): auto-open the JSON file on disk so the app boots straight
+  // into the workspace and every change is written back without a file picker.
+  const desktopBooted = useRef(false);
+  useEffect(() => {
+    if (desktopBooted.current) return;
+    if (!getDesktop()?.data) return;
+    desktopBooted.current = true;
+    void readDesktopFile()
+      .then((r) => {
+        if (r) boot(r.raw, r.name, r.handle);
+      })
+      .catch(() => {
+        /* bridge failure -> stay on the Welcome screen */
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Browser (no Electron bridge): boot straight from the localStorage mirror of
+  // the last session so the file picker only appears on the very first run.
+  const cacheBooted = useRef(false);
+  useEffect(() => {
+    if (cacheBooted.current || getDesktop()?.data) return;
+    cacheBooted.current = true;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        boot(JSON.parse(raw), null, null);
+        return;
+      }
+    } catch {
+      /* corrupt cache -> Welcome screen */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Mirror changes into the cache so the next launch restores this session.
+  // Skipped for admin test sessions and pure offline trials (no fileName), so
+  // neither can overwrite the real data.
+  useEffect(() => {
+    if (!ready || getDesktop()?.data || data.settings.admin) return;
+    if (!fileName && !cacheBooted.current) return;
+    const t = setTimeout(() => cacheWrite(latestData.current), 400);
+    return () => clearTimeout(t);
+  }, [data, ready, fileName]);
+
   const open = async () => {
     try {
+      const desktop = await readDesktopFile().catch(() => null);
+      if (desktop) {
+        boot(desktop.raw, desktop.name, desktop.handle);
+        toast.success(`Đã mở "${desktop.name}"`);
+        return;
+      }
+      if (getDesktop()) {
+        toast.error("Không đọc được file dữ liệu trên máy.");
+        return;
+      }
       const r = await openFile();
       if (!r) return;
       let raw: unknown = null;
@@ -303,6 +405,15 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   };
   const create = async () => {
     try {
+      const desktop = await readDesktopFile().catch(() => null);
+      if (desktop) {
+        boot(null, desktop.name, desktop.handle);
+        return;
+      }
+      if (getDesktop()) {
+        toast.error("Không ghi được file dữ liệu trên máy.");
+        return;
+      }
       const h = await createFile();
       if (!h) {
         boot(null, null, null);
@@ -314,6 +425,12 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     }
   };
   const startOffline = () => boot(null, null, null);
+  const changeFile = () => {
+    writer.current = null;
+    cacheBooted.current = false;
+    setFileName(null);
+    setReady(false);
+  };
   const startAdmin = () => {
     boot(null, null, null);
     setData((d) => ({ ...d, settings: { ...d.settings, admin: true } }));
@@ -990,6 +1107,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
         update,
         open,
         create,
+        changeFile,
         startOffline,
         startAdmin,
         adminBoost,

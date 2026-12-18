@@ -32,9 +32,9 @@ export function DailyQuestsCard() {
               key={q.id}
               className={`rounded-xl border border-border p-3 ${isClaimed ? "opacity-60" : "bg-muted"}`}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xl">{q.emoji}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-40 flex-1">
                   <p className="truncate text-sm font-medium">{q.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {q.desc} · {prog}/{q.target}
