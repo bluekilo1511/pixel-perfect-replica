@@ -120,9 +120,11 @@ export const RARITY_META: Record<Rarity, { label: string; ring: string; text: st
   legendary: { label: "Huyền thoại", ring: "border-amber-400", text: "text-amber-600" },
 };
 
-/** Random bite delay in ms — the bobber dips somewhere between min and max. */
-export function biteDelay(random: () => number = Math.random): number {
-  return BITE_MIN_MS + random() * (BITE_MAX_MS - BITE_MIN_MS);
+/** Random bite delay in ms — the bobber dips somewhere between min and max.
+ *  mult < 1 (cần câu tốt) → cá cắn nhanh hơn. */
+export function biteDelay(random: () => number = Math.random, mult = 1): number {
+  const span = (BITE_MAX_MS - BITE_MIN_MS) * mult;
+  return Math.max(600, Math.round(BITE_MIN_MS * mult + random() * span));
 }
 
 export function canCast(lastCastAt: number, now: number, cooldownMs = CAST_COOLDOWN_MS): boolean {
@@ -135,7 +137,7 @@ export function sellValue(fish: CaughtFish[], coinMult = 1): number {
 
 // ==================== FISCH-STYLE: zones / weather / events / quests ====================
 
-export type FishingZoneId = "pond" | "river" | "sea";
+export type FishingZoneId = "pond" | "creek" | "river" | "sea" | "abyss";
 
 export interface FishingZone {
   id: FishingZoneId;
@@ -153,9 +155,17 @@ export const FISHING_ZONES: FishingZone[] = [
     id: "pond",
     name: "Ao Làng",
     emoji: "🏘️",
-    desc: "Vùng nước nông — toàn cá Thường & Khá.",
-    rarities: ["common", "uncommon"],
+    desc: "Vùng nước nông — toàn cá Thường.",
+    rarities: ["common"],
     unlockFish: 0,
+  },
+  {
+    id: "creek",
+    name: "Suối Đá",
+    emoji: "⛰️",
+    desc: "Suối nước lạnh — cá Thường & Khá.",
+    rarities: ["common", "uncommon"],
+    unlockFish: 8,
   },
   {
     id: "river",
@@ -163,15 +173,23 @@ export const FISHING_ZONES: FishingZone[] = [
     emoji: "🌊",
     desc: "Dòng chảy mạnh — cá Khá & Hiếm.",
     rarities: ["uncommon", "rare"],
-    unlockFish: 15,
+    unlockFish: 25,
   },
   {
     id: "sea",
     name: "Biển Bão",
     emoji: "🌪️",
-    desc: "Ngoài khơi — CHỈ cá Hiếm trở lên, đổi lại giá bán cao!",
-    rarities: ["rare", "epic", "legendary"],
+    desc: "Ngoài khơi — cá Hiếm & Sử thi.",
+    rarities: ["rare", "epic"],
     unlockFish: 60,
+  },
+  {
+    id: "abyss",
+    name: "Vực Thẳm",
+    emoji: "🕳️",
+    desc: "Đáy vực không đáy — Sử thi & Huyền thoại!",
+    rarities: ["epic", "legendary"],
+    unlockFish: 150,
   },
 ];
 
@@ -194,37 +212,49 @@ export type FishingWeather = "sunny" | "rain" | "storm" | "fog" | "aurora";
 
 export const WEATHER_META: Record<
   FishingWeather,
-  { emoji: string; name: string; desc: string; rates: Partial<Record<Rarity, number>> }
+  {
+    emoji: string;
+    name: string;
+    desc: string;
+    rates: Partial<Record<Rarity, number>>;
+    /** Nhân tỉ lệ đột biến của cá. */
+    mutMult: number;
+  }
 > = {
   sunny: {
     emoji: "☀️",
     name: "Nắng gắt",
     desc: "Cá Khá dễ cắn hơn.",
     rates: { uncommon: 1.4, common: 0.9 },
+    mutMult: 0.8,
   },
   rain: {
     emoji: "🌧️",
     name: "Mưa rào",
     desc: "Cá Hiếm nổi lên mặt nước!",
     rates: { rare: 1.7, epic: 1.3, common: 0.85 },
+    mutMult: 1.2,
   },
   storm: {
     emoji: "⛈️",
     name: "Bão nhiệt đới",
     desc: "Sử thi & Huyền thoại mạnh hơn hẳn!",
     rates: { epic: 1.9, legendary: 1.6, uncommon: 0.8, common: 0.6 },
+    mutMult: 1.5,
   },
   fog: {
     emoji: "🌫️",
     name: "Sương mù",
     desc: "Cá bí ẩn — Hiếm & Sử thi dễ hơn.",
     rates: { rare: 1.5, epic: 1.4, legendary: 1.2, common: 0.8 },
+    mutMult: 1.3,
   },
   aurora: {
     emoji: "🌌",
     name: "Cực quang",
     desc: "Đêm của những huyền thoại!",
     rates: { legendary: 3, epic: 2, rare: 1.4, common: 0.7 },
+    mutMult: 2,
   },
 };
 
@@ -566,21 +596,30 @@ const SIZE_RANGE: Record<Rarity, [number, number]> = {
   legendary: [80, 220],
 };
 
-/** Roll đột biến + kích cỡ cho một con vừa cắn. Event ngày nhân đôi tỉ lệ đột biến. */
+/** Roll đột biến + kích cỡ cho một con vừa cắn.
+ *  event ngày ×2 đột biến; thời tiết có mutMult riêng; cần câu có mutMult/sizeMult. */
 export function rollCatchVariant(
   base: FishSpec,
-  opts: { event?: boolean; rodLuck?: number } = {},
+  opts: {
+    event?: boolean;
+    rodLuck?: number;
+    mutMult?: number;
+    sizeMult?: number;
+    weatherMutMult?: number;
+  } = {},
   random: () => number = Math.random,
 ): CaughtFish {
   const [lo, hi] = SIZE_RANGE[base.rarity];
-  const size = Math.round(lo + random() * (hi - lo));
+  const sizeMult = opts.sizeMult ?? 1;
+  const size = Math.round((lo + random() * (hi - lo)) * sizeMult);
 
-  // Tổng weight đột biến, nhân theo event & cần câu (trần 50% tỉ lệ đột biến)
+  // Tổng weight đột biến: event ×2, thời tiết mutMult, cần câu mutMult (trần 50%)
   const luck = opts.rodLuck ?? 1;
   const eventMult = opts.event ? 2 : 1;
+  const mutBoost = (opts.weatherMutMult ?? 1) * (opts.mutMult ?? 1);
   const entries = (
     Object.entries(FISH_MUTATIONS) as Array<[FishMutation, (typeof FISH_MUTATIONS)[FishMutation]]>
-  ).map(([id, m]) => ({ id, m, w: m.weight * eventMult * luck }));
+  ).map(([id, m]) => ({ id, m, w: m.weight * eventMult * luck * mutBoost }));
   const totalMut = Math.min(
     0.5,
     entries.reduce((a, e) => a + e.w, 0),
@@ -663,13 +702,21 @@ export function removeFishInv(data: AppData, fish: CaughtFish): AppData {
   return { ...data, fishInv: inv.filter((_, i) => i !== idx) };
 }
 
-// ---- Cần câu (rod tiers) ----
-export interface RodTier {
+// ---- Cần câu (rod tiers + phù phép) ----
+/** Chỉ số tổng hợp của cần câu sau khi cộng dồn bậc cần + affix phù phép. */
+export interface RodStats {
+  cooldownSec: number; // thời gian chờ giữa 2 lần câu
+  luck: number; // nhân weight cá Hiếm/Sử thi/Huyền thoại
+  biteMult: number; // nhân thời gian chờ cá cắn (<1 = nhanh hơn)
+  sizeMult: number; // nhân kích cỡ cm của cá
+  coinMult: number; // nhân giá bán
+  mutMult: number; // nhân tỉ lệ đột biến
+}
+
+export interface RodTier extends RodStats {
   name: string;
   emoji: string;
   price: number; // 😺 — 0 = miễn phí
-  cooldownSec: number;
-  luck: number; // nhân weight rarity cao + tỉ lệ đột biến
   desc: string;
 }
 
@@ -680,6 +727,10 @@ export const ROD_TIERS: RodTier[] = [
     price: 0,
     cooldownSec: 8,
     luck: 1,
+    biteMult: 1,
+    sizeMult: 1,
+    coinMult: 1,
+    mutMult: 1,
     desc: "Cần mặc định — câu ổn định.",
   },
   {
@@ -688,7 +739,11 @@ export const ROD_TIERS: RodTier[] = [
     price: 150,
     cooldownSec: 6,
     luck: 1.15,
-    desc: "Câu nhanh hơn 25%, may mắn +15%.",
+    biteMult: 0.85,
+    sizeMult: 1.05,
+    coinMult: 1,
+    mutMult: 1.1,
+    desc: "Câu nhanh hơn, may mắn +15%, cá to hơn chút.",
   },
   {
     name: "Cần Vàng",
@@ -696,7 +751,11 @@ export const ROD_TIERS: RodTier[] = [
     price: 400,
     cooldownSec: 4.5,
     luck: 1.3,
-    desc: "Câu nhanh gấp đôi, may mắn +30%.",
+    biteMult: 0.7,
+    sizeMult: 1.1,
+    coinMult: 1.05,
+    mutMult: 1.25,
+    desc: "Câu nhanh gấp đôi, may mắn +30%, giá bán +5%.",
   },
   {
     name: "Cần Kim Cương",
@@ -704,13 +763,142 @@ export const ROD_TIERS: RodTier[] = [
     price: 1000,
     cooldownSec: 3,
     luck: 1.5,
-    desc: "Cần tối thượng — may mắn +50%.",
+    biteMult: 0.55,
+    sizeMult: 1.2,
+    coinMult: 1.1,
+    mutMult: 1.5,
+    desc: "Cần tối thượng — may mắn +50%, giá +10%, đột biến +50%.",
   },
 ];
+
+// ---- Phù phép cần câu (enchant affixes, làm ở Lò Rèn) ----
+export type RodAffixId = "swift" | "lucky" | "giant" | "rich" | "mutant";
+
+export interface RodAffix {
+  id: RodAffixId;
+  name: string;
+  icon: string;
+  desc: string;
+  /** Biến đổi RodStats khi affix được phù phép. */
+  apply: (s: RodStats) => RodStats;
+}
+
+export const ROD_AFFIXES: Record<RodAffixId, RodAffix> = {
+  swift: {
+    id: "swift",
+    name: "Nhanh Nhẹn",
+    icon: "⚡",
+    desc: "Cá cắn nhanh hơn 25%.",
+    apply: (s) => ({ ...s, biteMult: s.biteMult * 0.75 }),
+  },
+  lucky: {
+    id: "lucky",
+    name: "May Mắn",
+    icon: "🍀",
+    desc: "Tỉ lệ cá Hiếm/Sử thi/Huyền thoại +20%.",
+    apply: (s) => ({ ...s, luck: s.luck + 0.2 }),
+  },
+  giant: {
+    id: "giant",
+    name: "Khổng Lồ",
+    icon: "🐋",
+    desc: "Kích cỡ cá +30% — bán đắt hơn, pet no hơn.",
+    apply: (s) => ({ ...s, sizeMult: s.sizeMult * 1.3 }),
+  },
+  rich: {
+    id: "rich",
+    name: "Phú Quý",
+    icon: "💰",
+    desc: "Giá bán cá +25%.",
+    apply: (s) => ({ ...s, coinMult: s.coinMult * 1.25 }),
+  },
+  mutant: {
+    id: "mutant",
+    name: "Dị Biến",
+    icon: "🧬",
+    desc: "Tỉ lệ đột biến +50%.",
+    apply: (s) => ({ ...s, mutMult: s.mutMult * 1.5 }),
+  },
+};
+
+export const ROD_AFFIX_IDS = Object.keys(ROD_AFFIXES) as RodAffixId[];
+
+export interface RodEnchantState {
+  affixes: RodAffixId[]; // 1-3 affix đang phù phép trên cần
+}
+
+export const defaultRodEnchant = (): RodEnchantState => ({ affixes: [] });
+
+export function normalizeRodEnchant(raw: unknown): RodEnchantState {
+  if (!raw || typeof raw !== "object") return defaultRodEnchant();
+  const r = raw as Record<string, unknown>;
+  const affixes = Array.isArray(r.affixes)
+    ? [
+        ...new Set(
+          r.affixes.filter((x): x is RodAffixId => typeof x === "string" && x in ROD_AFFIXES),
+        ),
+      ].slice(0, 3)
+    : [];
+  return { affixes };
+}
+
+/** Giá phù phép: 1 Bụi Sao + 1 Thảo Dược + 30 😺 mỗi lần (reroll cũng tốn y vậy). */
+export const ENCHANT_COST = { starShard: 1, mysticHerb: 1 } as const;
+export const ENCHANT_COIN_COST = 30;
+
+/** Roll 1-3 affix ngẫu nhiên không trùng cho một lần phù phép. */
+export function rollRodAffixes(random: () => number = Math.random): RodAffixId[] {
+  const count = 1 + Math.floor(random() * 3); // 1..3
+  const pool = [...ROD_AFFIX_IDS];
+  const out: RodAffixId[] = [];
+  while (out.length < count && pool.length) {
+    const i = Math.floor(random() * pool.length);
+    out.push(pool.splice(i, 1)[0]!);
+  }
+  return out;
+}
+
+export function canEnchant(data: AppData): boolean {
+  const m = data.inventory.materials;
+  return (
+    data.game.catCoins >= ENCHANT_COIN_COST &&
+    (m.starShard ?? 0) >= ENCHANT_COST.starShard &&
+    (m.mysticHerb ?? 0) >= ENCHANT_COST.mysticHerb
+  );
+}
+
+/** Phù phép cần câu: trừ nguyên liệu + 😺, thay affix bằng bộ mới. Trả nguyên data khi thiếu. */
+export function enchantRod(data: AppData, random: () => number = Math.random): AppData {
+  if (!canEnchant(data)) return data;
+  const m = { ...data.inventory.materials };
+  m.starShard = (m.starShard ?? 0) - ENCHANT_COST.starShard;
+  m.mysticHerb = (m.mysticHerb ?? 0) - ENCHANT_COST.mysticHerb;
+  return {
+    ...data,
+    game: { ...data.game, catCoins: data.game.catCoins - ENCHANT_COIN_COST },
+    inventory: { ...data.inventory, materials: m },
+    rodEnchant: { affixes: rollRodAffixes(random) },
+  };
+}
 
 export function rodTier(data: AppData): RodTier {
   const i = Math.max(0, Math.min(ROD_TIERS.length - 1, Math.round(data.fishRod ?? 0)));
   return ROD_TIERS[i]!;
+}
+
+/** Chỉ số cần câu hiệu lực = bậc cần × affix phù phép đang có. */
+export function effectiveRodStats(data: AppData): RodStats {
+  const base = rodTier(data);
+  let s: RodStats = {
+    cooldownSec: base.cooldownSec,
+    luck: base.luck,
+    biteMult: base.biteMult,
+    sizeMult: base.sizeMult,
+    coinMult: base.coinMult,
+    mutMult: base.mutMult,
+  };
+  for (const id of data.rodEnchant?.affixes ?? []) s = ROD_AFFIXES[id]!.apply(s);
+  return s;
 }
 
 /** Mua/nâng cần câu — phải nâng tuần tự, mỗi bậc 1 lần. */

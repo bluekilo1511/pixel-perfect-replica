@@ -12,6 +12,16 @@ import {
   MATERIAL_IDS,
 } from "@/lib/tracker/extras";
 import { ACCESSORY_SLOT } from "@/lib/tracker/gamify";
+import {
+  canEnchant,
+  effectiveRodStats,
+  enchantRod,
+  ENCHANT_COIN_COST,
+  ENCHANT_COST,
+  rodTier,
+  ROD_AFFIXES,
+  type RodAffixId,
+} from "@/lib/tracker/fishing";
 import { celebrate } from "@/lib/tracker/effects";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Hammer, Check, Lock, Flame } from "lucide-react";
@@ -319,7 +329,100 @@ export function AlchemyForge() {
             </div>
           </div>
         </div>
+
+        {/* ======== Phù phép Cần câu ======== */}
+        <RodEnchantCard />
       </div>
     </section>
+  );
+}
+
+/** Card phù phép cần câu câu cá — tốn nguyên liệu lò rèn + 😺, affix ngẫu nhiên. */
+function RodEnchantCard() {
+  const { data, update } = useTracker();
+  const rod = rodTier(data);
+  const stats = effectiveRodStats(data);
+  const affixes = data.rodEnchant?.affixes ?? [];
+  const afford = canEnchant(data);
+  const m = data.inventory.materials;
+
+  const doEnchant = () => {
+    let result: RodAffixId[] = [];
+    update((d) => {
+      const next = enchantRod(d);
+      if (next !== d) result = next.rodEnchant?.affixes ?? [];
+      return next;
+    });
+    if (result.length) {
+      celebrate();
+      toast.success(
+        `✨ Phù phép thành công! ${result.map((id) => `${ROD_AFFIXES[id]!.icon} ${ROD_AFFIXES[id]!.name}`).join(" · ")}`,
+      );
+    } else {
+      toast.error("Thiếu nguyên liệu hoặc 😺 để phù phép!");
+    }
+  };
+
+  return (
+    <div className="relative z-10 mt-6 rounded-2xl border border-sky-400/25 bg-sky-50/60 dark:bg-sky-950/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-foreground dark:text-white">🎣 Phù phép Cần câu</h3>
+          <p className="text-[11px] text-sky-950/70 dark:text-sky-200/60">
+            {rod.emoji} {rod.name} — affix ngẫu nhiên cộng dồn vào chỉ số cần. Phù phép lại sẽ
+            <span className="font-semibold"> thay thế</span> affix cũ.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-semibold">
+          <span className="rounded-full bg-white/70 dark:bg-white/10 px-2 py-1">
+            ⭐ {m.starShard ?? 0}/{ENCHANT_COST.starShard}
+          </span>
+          <span className="rounded-full bg-white/70 dark:bg-white/10 px-2 py-1">
+            🌿 {m.mysticHerb ?? 0}/{ENCHANT_COST.mysticHerb}
+          </span>
+          <span className="rounded-full bg-white/70 dark:bg-white/10 px-2 py-1">
+            😺 {data.game.catCoins}/{ENCHANT_COIN_COST}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {affixes.length === 0 ? (
+          <span className="text-xs text-muted-foreground dark:text-sky-200/50">
+            Cần chưa có affix nào — phù phép để nhận 1-3 nội tại ngẫu nhiên!
+          </span>
+        ) : (
+          affixes.map((id) => {
+            const a = ROD_AFFIXES[id]!;
+            return (
+              <span
+                key={id}
+                className="flex items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-2.5 py-1 text-[11px] font-bold text-fuchsia-800 dark:text-fuchsia-200"
+                title={a.desc}
+              >
+                {a.icon} {a.name}
+                <span className="font-normal opacity-70">{a.desc}</span>
+              </span>
+            );
+          })
+        )}
+        <Button
+          size="sm"
+          onClick={doEnchant}
+          disabled={!afford}
+          className="ml-auto rounded-full border border-amber-400/50 bg-gradient-to-r from-amber-500 to-orange-500 px-4 text-xs font-bold text-white shadow-lg shadow-amber-900/20 hover:from-amber-400 hover:to-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Sparkles className="mr-1 h-3.5 w-3.5" />
+          {affixes.length ? "⚗️ Phù phép lại" : "✨ Phù phép cần"}
+        </Button>
+      </div>
+
+      {/* Chỉ số hiện tại */}
+      <p className="mt-2 text-[10px] text-sky-950/60 dark:text-sky-200/50">
+        Chỉ số hiệu lực: ⏱ {stats.cooldownSec}s chờ · 🍀 may mắn ×{stats.luck.toFixed(2)} · 🎣 cắn{" "}
+        {Math.round(stats.biteMult * 100)}% · 🐋 size ×{stats.sizeMult.toFixed(2)} · 💰 giá ×
+        {stats.coinMult.toFixed(2)} · 🧬 đột biến ×{stats.mutMult.toFixed(2)}
+      </p>
+    </div>
   );
 }

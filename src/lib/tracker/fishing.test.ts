@@ -7,6 +7,8 @@ import {
   CAST_COOLDOWN_MS,
   claimFishQuests,
   dailyFishQuests,
+  effectiveRodStats,
+  enchantRod,
   EVENT_META,
   feedCatch,
   fishingDayFor,
@@ -102,29 +104,40 @@ describe("fishing day (weather/event/zones)", () => {
       expect(table.length).toBeGreaterThan(0);
       for (const f of table) expect(z.rarities).toContain(f.rarity);
     }
-    // sea has no commons — spicy zone
-    expect(zoneTable(FISHING_ZONES[2]!).every((f) => f.rarity !== "common")).toBe(true);
+    // abyss chỉ có epic/legendary — endgame zone
+    const abyss = FISHING_ZONES.find((z) => z.id === "abyss")!;
+    expect(zoneTable(abyss).every((f) => f.rarity === "epic" || f.rarity === "legendary")).toBe(
+      true,
+    );
+    // pond chỉ toàn common
+    const pond = FISHING_ZONES.find((z) => z.id === "pond")!;
+    expect(zoneTable(pond).every((f) => f.rarity === "common")).toBe(true);
   });
 
   it("zoneUnlocked gates by lifetime fishCaught", () => {
     const d = defaultData();
     expect(zoneUnlocked(d, "pond")).toBe(true);
-    expect(zoneUnlocked(d, "river")).toBe(false);
-    d.fishCaught = 100;
-    expect(zoneUnlocked(d, "river")).toBe(true);
-    expect(zoneUnlocked(d, "sea")).toBe(true);
+    expect(zoneUnlocked(d, "creek")).toBe(false);
+    expect(zoneUnlocked(d, "abyss")).toBe(false);
+    d.fishCaught = 200;
+    for (const z of FISHING_ZONES) expect(zoneUnlocked(d, z.id)).toBe(true);
   });
 
   it("pickCatch respects zone filter + weather weights", () => {
-    // pond zone: no rare+ fish ever
+    // pond zone: chỉ common
     for (let i = 0; i < 200; i++) {
       const f = pickCatch(Math.random, { zone: "pond", day: fishingDayFor("2025-01-01") });
-      expect(["common", "uncommon"]).toContain(f.rarity);
+      expect(f.rarity).toBe("common");
     }
-    // sea zone: only rare+
+    // sea zone: rare + epic (không còn legendary — legendary chỉ ở abyss)
     for (let i = 0; i < 200; i++) {
       const f = pickCatch(Math.random, { zone: "sea" });
-      expect(["rare", "epic", "legendary"]).toContain(f.rarity);
+      expect(["rare", "epic"]).toContain(f.rarity);
+    }
+    // abyss: epic + legendary
+    for (let i = 0; i < 200; i++) {
+      const f = pickCatch(Math.random, { zone: "abyss" });
+      expect(["epic", "legendary"]).toContain(f.rarity);
     }
     // no ctx → full table still works (backward compat)
     expect(pickCatch(() => 0.999).rarity).toBe("legendary");
@@ -250,5 +263,45 @@ describe("mutations / size / rods / inventory", () => {
     expect(r2.game.catCoins).toBe(450);
     // max tier reached — buying again does nothing
     expect(buyRod({ ...r2, fishRod: 3 }, 3)).toEqual({ ...r2, fishRod: 3 });
+  });
+});
+
+describe("rod stats + enchant", () => {
+  it("effectiveRodStats combines tier + affixes", () => {
+    const d = defaultData();
+    d.fishRod = 3; // Kim Cương
+    d.rodEnchant = { affixes: ["lucky", "rich"] };
+    const s = effectiveRodStats(d);
+    expect(s.luck).toBeCloseTo(ROD_TIERS[3]!.luck + 0.2);
+    expect(s.coinMult).toBeCloseTo(ROD_TIERS[3]!.coinMult * 1.25);
+    expect(s.cooldownSec).toBe(ROD_TIERS[3]!.cooldownSec);
+  });
+
+  it("enchantRod spends materials + coins and rolls 1-3 affixes", () => {
+    const d = defaultData();
+    d.game.catCoins = 100;
+    d.inventory.materials.starShard = 2;
+    d.inventory.materials.mysticHerb = 2;
+    const next = enchantRod(d, () => 0.5);
+    expect(next).not.toBe(d);
+    expect(next.game.catCoins).toBe(70);
+    expect(next.inventory.materials.starShard).toBe(1);
+    expect(next.inventory.materials.mysticHerb).toBe(1);
+    expect(next.rodEnchant!.affixes.length).toBeGreaterThanOrEqual(1);
+    expect(next.rodEnchant!.affixes.length).toBeLessThanOrEqual(3);
+    // reroll replaces affixes
+    const next2 = enchantRod(next, () => 0.9);
+    expect(next2.rodEnchant).toBeDefined();
+  });
+
+  it("enchantRod refuses without materials", () => {
+    const d = defaultData();
+    d.game.catCoins = 100;
+    expect(enchantRod(d)).toBe(d);
+  });
+
+  it("weather mutMult differs per weather", () => {
+    expect(WEATHER_META.aurora.mutMult).toBeGreaterThan(WEATHER_META.sunny.mutMult);
+    expect(WEATHER_META.storm.mutMult).toBeGreaterThan(1);
   });
 });

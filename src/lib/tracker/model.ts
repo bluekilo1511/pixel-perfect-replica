@@ -30,11 +30,14 @@ import { defaultMarket, type MarketState } from "./market";
 import { defaultKingdom, normalizeKingdom, type KingdomState } from "./kingdom";
 import {
   defaultFishDay,
+  defaultRodEnchant,
   normalizeFishDay,
   normalizeFishDex,
   normalizeFishInv,
+  normalizeRodEnchant,
   type CaughtFish,
   type FishDayState,
+  type RodEnchantState,
 } from "./fishing";
 import {
   normalizeSubjectCombos,
@@ -457,6 +460,7 @@ export interface AppData {
   fishDex?: Record<string, number>; // fish name -> times caught (collection log)
   fishInv?: CaughtFish[]; // persistent fish inventory (kho cá, max 60)
   fishRod?: number; // equipped rod tier index (see ROD_TIERS in fishing.ts)
+  rodEnchant?: RodEnchantState; // affixes phù phép trên cần câu (làm ở Lò Rèn)
   ownerName?: string; // display name in the header, editable
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
@@ -613,6 +617,7 @@ export function defaultData(): AppData {
     fishDex: {},
     fishInv: [],
     fishRod: 0,
+    rodEnchant: defaultRodEnchant(),
     workouts: [],
     workoutRoutines: [],
     meditations: [],
@@ -1017,6 +1022,7 @@ export function migrate(raw: unknown): AppData {
     fishDex: normalizeFishDex(r.fishDex),
     fishInv: normalizeFishInv(r.fishInv),
     fishRod: Math.max(0, Math.min(3, Math.round(num(r.fishRod, 0)))),
+    rodEnchant: normalizeRodEnchant(r.rodEnchant),
     subjects: Array.isArray(r.subjects)
       ? [
           ...new Set(

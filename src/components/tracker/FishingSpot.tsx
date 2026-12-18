@@ -11,6 +11,7 @@ import {
   canCast,
   claimFishQuests,
   dailyFishQuests,
+  effectiveRodStats,
   EVENT_META,
   feedCatch,
   fishingDayFor,
@@ -26,6 +27,7 @@ import {
   RARITY_META,
   removeFishInv,
   rodTier,
+  ROD_AFFIXES,
   ROD_TIERS,
   rollCatchVariant,
   sellCatch,
@@ -35,10 +37,93 @@ import {
   zoneUnlocked,
   type CaughtFish,
   type FishingZoneId,
+  type RodStats,
 } from "@/lib/tracker/fishing";
 import { MATERIALS } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
 import { Fish, Waves, Coins, Drumstick, Trophy, Lock, ScrollText } from "lucide-react";
+
+// ---- Radar chart chỉ số cần câu (6 trục → hình lục giác) ----
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const RADAR_AXES: Array<{ label: string; icon: string; get: (s: RodStats) => number }> = [
+  { label: "Tốc câu", icon: "⚡", get: (s) => clamp01((8 - s.cooldownSec) / 5) },
+  { label: "May mắn", icon: "🍀", get: (s) => clamp01((s.luck - 1) / 0.9) },
+  { label: "Cắn nhanh", icon: "🎣", get: (s) => clamp01((1 - s.biteMult) / 0.6) },
+  { label: "Kích cỡ", icon: "🐋", get: (s) => clamp01((s.sizeMult - 1) / 0.56) },
+  { label: "Giá bán", icon: "💰", get: (s) => clamp01((s.coinMult - 1) / 0.38) },
+  { label: "Đột biến", icon: "🧬", get: (s) => clamp01((s.mutMult - 1) / 1.25) },
+];
+
+function RodRadar({ stats }: { stats: RodStats }) {
+  const cx = 70;
+  const cy = 70;
+  const R = 48;
+  const n = RADAR_AXES.length;
+  const angle = (i: number) => (-90 + (i * 360) / n) * (Math.PI / 180);
+  const ring = (f: number) =>
+    RADAR_AXES.map(
+      (_, i) => `${cx + Math.cos(angle(i)) * R * f},${cy + Math.sin(angle(i)) * R * f}`,
+    ).join(" ");
+  const poly = RADAR_AXES.map((a, i) => {
+    const v = Math.max(0.06, a.get(stats));
+    return `${cx + Math.cos(angle(i)) * R * v},${cy + Math.sin(angle(i)) * R * v}`;
+  }).join(" ");
+  return (
+    <svg
+      viewBox="0 0 140 140"
+      className="h-24 w-24 shrink-0"
+      role="img"
+      aria-label="Biểu đồ chỉ số cần câu"
+    >
+      {[0.33, 0.66, 1].map((f) => (
+        <polygon
+          key={f}
+          points={ring(f)}
+          fill="none"
+          stroke="rgba(148,163,184,0.25)"
+          strokeWidth="0.8"
+        />
+      ))}
+      {RADAR_AXES.map((a, i) => (
+        <line
+          key={a.label}
+          x1={cx}
+          y1={cy}
+          x2={cx + Math.cos(angle(i)) * R}
+          y2={cy + Math.sin(angle(i)) * R}
+          stroke="rgba(148,163,184,0.2)"
+          strokeWidth="0.8"
+        />
+      ))}
+      <polygon
+        points={poly}
+        fill="rgba(56,189,248,0.25)"
+        stroke="#38bdf8"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      {RADAR_AXES.map((a, i) => {
+        const v = Math.max(0.06, a.get(stats));
+        const x = cx + Math.cos(angle(i)) * (R * v + 13);
+        const y = cy + Math.sin(angle(i)) * (R * v + 13);
+        return (
+          <text
+            key={a.label}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize="9"
+            fill="currentColor"
+            className="fill-slate-500 dark:fill-slate-300"
+          >
+            {a.icon}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
 
 /**
  * "Đầm Câu Cá" — a cozy pond where the pet fishes alongside you. Cast → wait
@@ -63,7 +148,9 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const quests = dailyFishQuests(dateStr());
   const dayState = fishDayState(data);
   const rod = rodTier(data);
-  const cooldownMs = rod.cooldownSec * 1000;
+  const rodStats = effectiveRodStats(data);
+  const cooldownMs = rodStats.cooldownSec * 1000;
+  const totalCoinMult = coinMult * rodStats.coinMult;
 
   // Migrate bucket sessionStorage cũ → kho persist (chạy 1 lần).
   const migratedRef = useRef(false);
@@ -116,43 +203,52 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     setPhase("waiting");
     setCatchFish(null);
     setCooldownLeft(Math.ceil(cooldownMs / 1000));
-    biteTimer.current = window.setTimeout(() => {
-      const fish = rollCatchVariant(pickCatch(Math.random, { zone, day, rodLuck: rod.luck }), {
-        event: !!day.event,
-        rodLuck: rod.luck,
-      });
-      setCatchFish(fish);
-      setPhase("caught");
-      if (fish.mutation) {
-        toast.success(
-          `${FISH_MUTATIONS[fish.mutation].emoji} ĐỘT BIẾN ${FISH_MUTATIONS[fish.mutation].name.toUpperCase()}! ${fish.name} ×${FISH_MUTATIONS[fish.mutation].mult} giá bán`,
-          { duration: 6000 },
+    biteTimer.current = window.setTimeout(
+      () => {
+        const fish = rollCatchVariant(
+          pickCatch(Math.random, { zone, day, rodLuck: rodStats.luck }),
+          {
+            event: !!day.event,
+            rodLuck: rodStats.luck,
+            mutMult: rodStats.mutMult,
+            sizeMult: rodStats.sizeMult,
+            weatherMutMult: WEATHER_META[day.weather].mutMult,
+          },
         );
-      }
-      // Ghi nhận cá vào tiến trình ngày + bộ sưu tập + nhận thưởng quest nếu vừa đủ
-      update((d) => {
-        const landed = landedCatch(d, fish);
-        const c = claimFishQuests(landed);
-        if (c.claimed.length) {
+        setCatchFish(fish);
+        setPhase("caught");
+        if (fish.mutation) {
           toast.success(
-            `📋 Nhiệm vụ xong: ${c.claimed.map((q) => q.desc).join(" · ")} (+${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺)`,
+            `${FISH_MUTATIONS[fish.mutation].emoji} ĐỘT BIẾN ${FISH_MUTATIONS[fish.mutation].name.toUpperCase()}! ${fish.name} ×${FISH_MUTATIONS[fish.mutation].mult} giá bán`,
+            { duration: 6000 },
           );
         }
-        return c.data;
-      });
-      if (fish.rarity === "legendary" || fish.rarity === "epic") {
-        try {
-          void confetti({
-            particleCount: fish.rarity === "legendary" ? 90 : 45,
-            spread: 75,
-            origin: { y: 0.55 },
-            colors: ["#fbbf24", "#38bdf8", "#a78bfa", "#f472b6"],
-          });
-        } catch {
-          /* ignore */
+        // Ghi nhận cá vào tiến trình ngày + bộ sưu tập + nhận thưởng quest nếu vừa đủ
+        update((d) => {
+          const landed = landedCatch(d, fish);
+          const c = claimFishQuests(landed);
+          if (c.claimed.length) {
+            toast.success(
+              `📋 Nhiệm vụ xong: ${c.claimed.map((q) => q.desc).join(" · ")} (+${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺)`,
+            );
+          }
+          return c.data;
+        });
+        if (fish.rarity === "legendary" || fish.rarity === "epic") {
+          try {
+            void confetti({
+              particleCount: fish.rarity === "legendary" ? 90 : 45,
+              spread: 75,
+              origin: { y: 0.55 },
+              colors: ["#fbbf24", "#38bdf8", "#a78bfa", "#f472b6"],
+            });
+          } catch {
+            /* ignore */
+          }
         }
-      }
-    }, biteDelay());
+      },
+      biteDelay(Math.random, rodStats.biteMult),
+    );
   };
 
   const keepCatch = () => {
@@ -181,10 +277,10 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
 
   const handleSellAll = () => {
     if (!inv.length) return;
-    const coins = sellValue(inv, coinMult);
+    const coins = sellValue(inv, totalCoinMult);
     let questNote = "";
     update((d) => {
-      const sold = sellCatch(d, inv, { coinMult });
+      const sold = sellCatch(d, inv, { coinMult: totalCoinMult });
       const c = claimFishQuests(sold);
       if (c.claimed.length)
         questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
@@ -209,6 +305,20 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
         ? `🐾 Pet ăn ${fish.emoji} ${fish.name} và TIẾN HÓA! ✨`
         : `🐾 Pet ăn ${fish.emoji} ${fish.name} — no và vui hơn!`) + questNote,
     );
+  };
+
+  const sellOne = (fish: CaughtFish) => {
+    const coins = sellValue([fish], totalCoinMult);
+    update((d) => {
+      const sold = sellCatch(d, [fish], { coinMult: totalCoinMult });
+      return removeFishInv(sold, fish);
+    });
+    toast.success(`💰 Bán ${fish.emoji} ${fish.name} +${coins} 😺`);
+  };
+
+  const releaseOne = (fish: CaughtFish) => {
+    update((d) => removeFishInv(d, fish));
+    toast(`🌊 Thả ${fish.emoji} ${fish.name} về biển`);
   };
 
   const biggest = inv.reduce<CaughtFish | null>(
@@ -271,8 +381,8 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               className="rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 hover:from-amber-400 hover:to-orange-400"
             >
               <Coins className="mr-1.5 h-3.5 w-3.5" />
-              Bán tất cả ({inv.length}) +{sellValue(inv, coinMult)} 😺
-              {coinMult > 1 ? " ✨" : ""}
+              Bán tất cả ({inv.length}) +{sellValue(inv, totalCoinMult)} 😺
+              {totalCoinMult > 1 ? " ✨" : ""}
             </Button>
           )}
         </div>
@@ -409,9 +519,28 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </button>
             );
           })}
-          <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">
-            {rod.emoji} {rod.name} — cooldown {rod.cooldownSec}s · may mắn ×{rod.luck}
-          </span>
+          <div className="ml-auto flex items-center gap-3">
+            <div className="text-right text-[10px] leading-tight text-slate-500 dark:text-slate-400">
+              <p>
+                {rod.emoji} {rod.name} — {rodStats.cooldownSec}s · may mắn ×
+                {rodStats.luck.toFixed(2)}
+              </p>
+              {(data.rodEnchant?.affixes.length ?? 0) > 0 && (
+                <p className="mt-0.5 flex flex-wrap justify-end gap-1">
+                  {data.rodEnchant!.affixes.map((id) => (
+                    <span
+                      key={id}
+                      className="rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-1.5 py-px font-bold text-fuchsia-700 dark:text-fuchsia-300"
+                      title={ROD_AFFIXES[id]!.desc}
+                    >
+                      {ROD_AFFIXES[id]!.icon} {ROD_AFFIXES[id]!.name}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+            <RodRadar stats={rodStats} />
+          </div>
         </div>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
@@ -583,15 +712,35 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                         </p>
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 shrink-0 text-xs"
-                      onClick={() => handleFeed(f)}
-                      title="Cho pet ăn con này"
-                    >
-                      <Drumstick className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-1.5 text-xs"
+                        onClick={() => sellOne(f)}
+                        title={`Bán ${(fishPrice(f) * Math.round(totalCoinMult * 100)) / 100} 😺`}
+                      >
+                        💰
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-1.5 text-xs"
+                        onClick={() => handleFeed(f)}
+                        title="Cho pet ăn con này"
+                      >
+                        <Drumstick className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-1.5 text-xs text-slate-400 hover:text-red-500"
+                        onClick={() => releaseOne(f)}
+                        title="Thả cá này về biển"
+                      >
+                        ✕
+                      </Button>
+                    </div>
                   </div>
                 ))
               )}
