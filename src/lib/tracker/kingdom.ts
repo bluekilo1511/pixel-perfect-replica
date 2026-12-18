@@ -38,7 +38,7 @@ export function normalizeKingdom(raw: unknown): KingdomState {
 
 // ---- Level derive từ hoạt động ----
 // Ngưỡng điểm → level 1..5 (level = 1 + số ngưỡng đã đạt).
-const LEVEL_THRESHOLDS = [0, 20, 60, 140, 300] as const;
+const LEVEL_THRESHOLDS = [0, 40, 120, 280, 600] as const;
 export const DERIVED_MAX_LEVEL = LEVEL_THRESHOLDS.length; // 5
 export const KINGDOM_MAX_LEVEL = 8; // derived 5 + bonus 3
 export const KINGDOM_MAX_BONUS = 3;

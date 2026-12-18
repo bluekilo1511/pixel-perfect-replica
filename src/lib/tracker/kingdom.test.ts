@@ -39,11 +39,11 @@ describe("normalizeKingdom", () => {
 describe("derivedLevel", () => {
   it("maps points to levels 1..5", () => {
     expect(derivedLevel(0)).toBe(1);
-    expect(derivedLevel(19)).toBe(1);
-    expect(derivedLevel(20)).toBe(2);
-    expect(derivedLevel(60)).toBe(3);
-    expect(derivedLevel(140)).toBe(4);
-    expect(derivedLevel(300)).toBe(5);
+    expect(derivedLevel(39)).toBe(1);
+    expect(derivedLevel(40)).toBe(2);
+    expect(derivedLevel(120)).toBe(3);
+    expect(derivedLevel(280)).toBe(4);
+    expect(derivedLevel(600)).toBe(5);
     expect(derivedLevel(99999)).toBe(DERIVED_MAX_LEVEL);
   });
 });
@@ -56,31 +56,31 @@ describe("buildingLevel / levelProgress", () => {
       const p = levelProgress(d, id);
       expect(p.derived).toBe(1);
       expect(p.pct).toBe(0);
-      expect(p.nextAt).toBe(20);
+      expect(p.nextAt).toBe(40);
     }
   });
 
   it("casino rounds raise the casino building level", () => {
     const d = defaultData();
-    d.game.casino.rounds = 12; // 12*5 = 60 points -> Lv3
-    d.game.casino.wagered = 100; // +10 -> 70 points
+    d.game.casino.rounds = 12; // 12*5 = 60 points
+    d.game.casino.wagered = 100; // +10 -> 70 points -> Lv2 (40-119)
     expect(buildingPoints(d, "casino")).toBe(70);
-    expect(derivedLevel(buildingPoints(d, "casino"))).toBe(3);
+    expect(derivedLevel(buildingPoints(d, "casino"))).toBe(2);
   });
 
   it("fishCaught feeds the fishing spot", () => {
     const d = defaultData();
-    d.fishCaught = 10; // 60 points -> Lv3 (materials all 0)
-    expect(derivedLevel(buildingPoints(d, "fish"))).toBe(3);
+    d.fishCaught = 10; // 60 points -> Lv2 (materials all 0)
+    expect(derivedLevel(buildingPoints(d, "fish"))).toBe(2);
   });
 
   it("levelProgress reports pct toward next threshold", () => {
     const d = defaultData();
-    d.fishCaught = 5; // 30 points: Lv2, halfway 20->60
+    d.fishCaught = 5; // 30 points: Lv1, 75% of the way 0->40
     const p = levelProgress(d, "fish");
-    expect(p.derived).toBe(2);
-    expect(p.pct).toBe(25);
-    expect(p.nextAt).toBe(60);
+    expect(p.derived).toBe(1);
+    expect(p.pct).toBe(75);
+    expect(p.nextAt).toBe(40);
   });
 });
 

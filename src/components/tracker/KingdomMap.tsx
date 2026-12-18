@@ -378,7 +378,9 @@ export function KingdomMap({
             <p className="text-[11px] text-slate-400">
               {activeProg.derived < 5
                 ? `Hoạt động ${activeProg.points}đ — còn ${activeProg.nextAt! - activeProg.points}đ nữa lên cấp`
-                : "Công trình huyền thoại — đã max cấp tự nhiên"}
+                : activeLevel < KINGDOM_MAX_LEVEL
+                  ? "Cấp tự nhiên đã max — còn nâng thêm bằng 😺"
+                  : "Công trình huyền thoại — đã max cấp"}
               {activeBonus > 0 && ` · +${activeBonus} cấp nâng cấp`}
             </p>
           </div>
