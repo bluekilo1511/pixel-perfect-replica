@@ -5,7 +5,8 @@ import { dateStr } from "./model";
 import { canCraft, RECIPES } from "./extras";
 import { weekStart } from "./market";
 
-export type KingdomBuildingId = "castle" | "shop" | "fish" | "forge" | "casino" | "observatory";
+export type KingdomBuildingId =
+  "castle" | "shop" | "fish" | "forge" | "casino" | "observatory" | "warehouse";
 
 export const KINGDOM_BUILDING_IDS: KingdomBuildingId[] = [
   "castle",
@@ -14,6 +15,7 @@ export const KINGDOM_BUILDING_IDS: KingdomBuildingId[] = [
   "forge",
   "casino",
   "observatory",
+  "warehouse",
 ];
 
 export interface KingdomState {
@@ -78,6 +80,12 @@ export function buildingPoints(d: AppData, id: KingdomBuildingId): number {
         meditationDays(d) * 15 +
         (d.shootingStar.date === dateStr() ? d.shootingStar.caught * 10 : 0)
       );
+    case "warehouse": {
+      const inv = d.fishInv ?? [];
+      const species = new Set(inv.map((f) => f.name)).size;
+      const petItems = Object.values(d.inventory.items).reduce((a, n) => a + n, 0);
+      return inv.length * 4 + species * 15 + sumMaterials(d) * 3 + petItems * 2;
+    }
   }
 }
 
@@ -191,5 +199,7 @@ export function buildingBadge(d: AppData, id: KingdomBuildingId): KingdomBadge |
         return { icon: "🧘", label: "Đã thiền hôm nay" };
       return null;
     }
+    case "warehouse":
+      return (d.fishInv?.length ?? 0) >= 60 ? { icon: "📦", label: "Kho cá đã đầy" } : null;
   }
 }

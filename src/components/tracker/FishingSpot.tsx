@@ -25,12 +25,10 @@ import {
   landedCatch,
   pickCatch,
   RARITY_META,
-  removeFishInv,
   rodTier,
   ROD_AFFIXES,
   ROD_TIERS,
   rollCatchVariant,
-  sellCatch,
   sellValue,
   WEATHER_META,
   zoneById,
@@ -41,7 +39,7 @@ import {
 } from "@/lib/tracker/fishing";
 import { MATERIALS } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
-import { Fish, Waves, Coins, Drumstick, Trophy, Lock, ScrollText } from "lucide-react";
+import { Fish, Waves, Drumstick, Trophy, Lock, ScrollText } from "lucide-react";
 
 // ---- Radar chart chỉ số cần câu (6 trục → hình lục giác) ----
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
@@ -71,7 +69,7 @@ function RodRadar({ stats }: { stats: RodStats }) {
   return (
     <svg
       viewBox="0 0 140 140"
-      className="h-24 w-24 shrink-0"
+      className="h-36 w-36 shrink-0 sm:h-40 sm:w-40"
       role="img"
       aria-label="Biểu đồ chỉ số cần câu"
     >
@@ -113,7 +111,7 @@ function RodRadar({ stats }: { stats: RodStats }) {
             y={y}
             textAnchor="middle"
             dominantBaseline="middle"
-            fontSize="9"
+            fontSize="11"
             fill="currentColor"
             className="fill-slate-500 dark:fill-slate-300"
           >
@@ -275,20 +273,6 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     setPhase("idle");
   };
 
-  const handleSellAll = () => {
-    if (!inv.length) return;
-    const coins = sellValue(inv, totalCoinMult);
-    let questNote = "";
-    update((d) => {
-      const sold = sellCatch(d, inv, { coinMult: totalCoinMult });
-      const c = claimFishQuests(sold);
-      if (c.claimed.length)
-        questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
-      return { ...c.data, fishInv: [] };
-    });
-    toast.success(`💰 Bán ${inv.length} con cá được +${coins} 😺${questNote}!`);
-  };
-
   const handleFeed = (fish: CaughtFish) => {
     let evolved = false;
     let questNote = "";
@@ -298,7 +282,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
       const c = claimFishQuests(r.data);
       if (c.claimed.length)
         questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
-      return removeFishInv(c.data, fish);
+      return c.data;
     });
     toast.success(
       (evolved
@@ -306,25 +290,6 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
         : `🐾 Pet ăn ${fish.emoji} ${fish.name} — no và vui hơn!`) + questNote,
     );
   };
-
-  const sellOne = (fish: CaughtFish) => {
-    const coins = sellValue([fish], totalCoinMult);
-    update((d) => {
-      const sold = sellCatch(d, [fish], { coinMult: totalCoinMult });
-      return removeFishInv(sold, fish);
-    });
-    toast.success(`💰 Bán ${fish.emoji} ${fish.name} +${coins} 😺`);
-  };
-
-  const releaseOne = (fish: CaughtFish) => {
-    update((d) => removeFishInv(d, fish));
-    toast(`🌊 Thả ${fish.emoji} ${fish.name} về biển`);
-  };
-
-  const biggest = inv.reduce<CaughtFish | null>(
-    (best, f) => (!best || f.petXp > best.petXp ? f : best),
-    null,
-  );
 
   return (
     <section
@@ -375,16 +340,6 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </p>
             </div>
           </div>
-          {inv.length > 0 && (
-            <Button
-              onClick={handleSellAll}
-              className="rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 hover:from-amber-400 hover:to-orange-400"
-            >
-              <Coins className="mr-1.5 h-3.5 w-3.5" />
-              Bán tất cả ({inv.length}) +{sellValue(inv, totalCoinMult)} 😺
-              {totalCoinMult > 1 ? " ✨" : ""}
-            </Button>
-          )}
         </div>
 
         {/* Zone tabs + nhiệm vụ ngày */}
@@ -680,69 +635,38 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              🧪 {casts} lần câu · {inv.length}/{FISH_INV_MAX} cá trong kho
-              {biggest ? ` · To nhất: ${biggest.emoji} ${biggest.name}` : ""}
+              🧪 {casts} lần câu · {inv.length}/{FISH_INV_MAX} cá trong kho · kho quản lý ở node{" "}
+              <b>📦 Kho Vật Tư</b> trên bản đồ Vương quốc
             </p>
 
-            <div className="max-h-64 flex-1 space-y-2 overflow-y-auto pr-1">
-              {inv.length === 0 ? (
-                <div className="flex h-full min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed border-sky-300/60 dark:border-sky-500/30 py-6 text-center">
-                  <Fish className="mb-1 h-6 w-6 text-sky-400/60" />
-                  <p className="text-xs text-muted-foreground">
-                    Kho đang trống — câu cá rồi bấm "Giữ lại" nhé! (tối đa {FISH_INV_MAX} con)
-                  </p>
+            {/* Tóm tắt kho — chi tiết ở node Kho Vật Tư */}
+            <div className="rounded-2xl border border-white/15 bg-white/50 dark:bg-white/[0.04] p-3">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <Fish className="h-3.5 w-3.5 text-sky-500" /> Kho cá
+                </span>
+                <span className="text-muted-foreground">
+                  {inv.length}/{FISH_INV_MAX} con
+                  {inv.length > 0 && ` · ~${sellValue(inv, totalCoinMult)} 😺`}
+                </span>
+              </div>
+              {inv.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {inv.slice(0, 12).map((f, i) => (
+                    <span
+                      key={f.id ?? `${f.name}-${i}`}
+                      className="rounded-lg border border-white/20 bg-white/60 px-1.5 py-0.5 text-sm leading-none dark:bg-white/10"
+                      title={`${f.name}${f.mutation ? ` ${FISH_MUTATIONS[f.mutation].name}` : ""}`}
+                    >
+                      {f.emoji}
+                    </span>
+                  ))}
+                  {inv.length > 12 && (
+                    <span className="rounded-lg bg-white/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground dark:bg-white/10">
+                      +{inv.length - 12}
+                    </span>
+                  )}
                 </div>
-              ) : (
-                inv.map((f, i) => (
-                  <div
-                    key={f.id ?? `${f.name}-${i}`}
-                    className={`group flex items-center justify-between gap-2 rounded-xl border ${RARITY_META[f.rarity].ring} bg-white/70 dark:bg-white/[0.03] p-2.5 backdrop-blur-sm`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="text-xl leading-none">{f.emoji}</span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold">
-                          {f.name}
-                          {f.size ? ` · ${f.size}cm` : ""}
-                          {f.mutation ? ` ${FISH_MUTATIONS[f.mutation].emoji}` : ""}
-                        </p>
-                        <p className={`text-[10px] font-medium ${RARITY_META[f.rarity].text}`}>
-                          {RARITY_META[f.rarity].label} · {fishPrice(f)} 😺 · pet +
-                          {f.petXp + Math.floor((f.size ?? 0) / 25)} XP
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-1.5 text-xs"
-                        onClick={() => sellOne(f)}
-                        title={`Bán ${(fishPrice(f) * Math.round(totalCoinMult * 100)) / 100} 😺`}
-                      >
-                        💰
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-1.5 text-xs"
-                        onClick={() => handleFeed(f)}
-                        title="Cho pet ăn con này"
-                      >
-                        <Drumstick className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-1.5 text-xs text-slate-400 hover:text-red-500"
-                        onClick={() => releaseOne(f)}
-                        title="Thả cá này về biển"
-                      >
-                        ✕
-                      </Button>
-                    </div>
-                  </div>
-                ))
               )}
             </div>
 

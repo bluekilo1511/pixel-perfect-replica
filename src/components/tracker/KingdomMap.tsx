@@ -19,6 +19,7 @@ import { FishingSpot } from "./FishingSpot";
 import { AlchemyForge } from "./AlchemyForge";
 import { Casino } from "./Casino";
 import { AstralObservatory } from "./AstralObservatory";
+import { Warehouse } from "./Warehouse";
 import { X } from "lucide-react";
 
 /**
@@ -29,7 +30,8 @@ import { X } from "lucide-react";
  * fits one screen, so there is zero repaint cost and zero lag by construction.
  */
 
-export type KingdomBuilding = "castle" | "shop" | "fish" | "forge" | "casino" | "observatory";
+export type KingdomBuilding =
+  "castle" | "shop" | "fish" | "forge" | "casino" | "observatory" | "warehouse";
 
 interface NodeDef {
   id: KingdomBuilding;
@@ -101,7 +103,17 @@ const NODES: NodeDef[] = [
     x: 36,
     y: 73,
     color: "#34d399",
-    edges: ["castle", "forge", "casino", "fish"],
+    edges: ["castle", "forge", "casino", "fish", "warehouse"],
+  },
+  {
+    id: "warehouse",
+    icon: "📦",
+    name: "Kho Vật Tư",
+    desc: "Cá, nguyên liệu & đồ đã sắm",
+    x: 61,
+    y: 91,
+    color: "#fbbf24",
+    edges: ["fish", "shop", "forge"],
   },
 ];
 
@@ -465,6 +477,9 @@ export function KingdomMap({
             </div>
             <div className={open === "observatory" ? "" : "hidden"}>
               <AstralObservatory />
+            </div>
+            <div className={open === "warehouse" ? "" : "hidden"}>
+              <Warehouse />
             </div>
           </div>
         </div>
