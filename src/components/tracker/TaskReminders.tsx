@@ -47,15 +47,16 @@ export function TaskReminders() {
       // but tell the user once what was missed instead of dropping it silently.
       const missed: string[] = [];
       for (const t of data.tasks) {
-        if (t.date === today && t.remindAt) {
-          const [h, m] = t.remindAt.split(":").map(Number);
-          if (h !== undefined && m !== undefined) {
-            const rMin = h * 60 + (m ?? 0);
-            if (nowMin - rMin > 15) {
-              set.add(`${t.id}@${today}`);
-              missed.push(t.title);
-            }
-          }
+        // Task đã xong hoặc đã nhắc rồi thì không tính là "lỡ"
+        if (t.completed || t.date !== today || !t.remindAt) continue;
+        const key = `${t.id}@${today}`;
+        if (set.has(key)) continue;
+        const [h, m] = t.remindAt.split(":").map(Number);
+        if (h === undefined || m === undefined) continue;
+        const rMin = h * 60 + (m ?? 0);
+        if (nowMin - rMin > 15) {
+          set.add(key);
+          missed.push(t.title);
         }
       }
       firedRef.current = set;
