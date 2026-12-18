@@ -12,6 +12,7 @@ import {
   FISH_MUTATIONS,
   fishPrice,
   RARITY_META,
+  releaseFish,
   removeFishInv,
   sellCatch,
   sellValue,
@@ -20,6 +21,7 @@ import {
 import { CONSUMABLES } from "@/lib/tracker/gamify";
 import { MATERIALS, MATERIAL_IDS } from "@/lib/tracker/extras";
 import { fishInvCapacity } from "@/lib/tracker/kingdom";
+import { bumpReleaseStreak } from "@/lib/useStickyState";
 import { Boxes, Coins, Drumstick, Package, Trash2 } from "lucide-react";
 
 type SortMode = "value" | "size" | "newest";
@@ -83,8 +85,22 @@ export function Warehouse() {
   };
 
   const releaseOne = (fish: CaughtFish) => {
-    update((d) => removeFishInv(d, fish));
-    toast(`🌊 Thả ${fish.emoji} ${fish.name} về biển`);
+    let coins = 0;
+    let milestone: number | null = null;
+    update((d) => {
+      const r = releaseFish(d, fish);
+      coins = r.coins;
+      milestone = r.conservationMilestone;
+      return removeFishInv(r.data, fish);
+    });
+    const streak = bumpReleaseStreak();
+    toast.success(
+      `🌊 Thả ${fish.emoji} ${fish.name} về biển` +
+        (coins > 0 ? ` +${coins} 😺` : "") +
+        (milestone ? ` · 🏆 Mốc bảo tồn ${milestone} cá!` : "") +
+        (streak > 0 ? ` · 🔥 xả cá ×${streak} — câu nhanh hơn` : ""),
+      { duration: 3500 },
+    );
   };
 
   const sellAll = () => {

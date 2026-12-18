@@ -461,6 +461,8 @@ export interface AppData {
   fishInv?: CaughtFish[]; // persistent fish inventory (kho cá, max 60)
   fishRod?: number; // equipped rod tier index (see ROD_TIERS in fishing.ts)
   rodEnchant?: RodEnchantState; // affixes phù phép trên cần câu (làm ở Lò Rèn)
+  fishReleased?: number; // lifetime fish released — conservation milestones
+  conservationClaimed?: number; // số mốc bảo tồn đã nhận thưởng (0..3)
   ownerName?: string; // display name in the header, editable
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
@@ -618,6 +620,8 @@ export function defaultData(): AppData {
     fishInv: [],
     fishRod: 0,
     rodEnchant: defaultRodEnchant(),
+    fishReleased: 0,
+    conservationClaimed: 0,
     workouts: [],
     workoutRoutines: [],
     meditations: [],
@@ -1023,6 +1027,8 @@ export function migrate(raw: unknown): AppData {
     fishInv: normalizeFishInv(r.fishInv),
     fishRod: Math.max(0, Math.min(3, Math.round(num(r.fishRod, 0)))),
     rodEnchant: normalizeRodEnchant(r.rodEnchant),
+    fishReleased: Math.max(0, Math.round(num(r.fishReleased, 0))),
+    conservationClaimed: Math.max(0, Math.min(3, Math.round(num(r.conservationClaimed, 0)))),
     subjects: Array.isArray(r.subjects)
       ? [
           ...new Set(

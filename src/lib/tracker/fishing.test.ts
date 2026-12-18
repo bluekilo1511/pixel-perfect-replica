@@ -24,7 +24,10 @@ import {
   removeFishInv,
   rodTier,
   ROD_TIERS,
+  releaseFish,
   rollCatchVariant,
+  applyStrike,
+  strikeGrade,
   sellCatch,
   sellValue,
   WEATHER_META,
@@ -304,5 +307,58 @@ describe("rod stats + enchant", () => {
   it("weather mutMult differs per weather", () => {
     expect(WEATHER_META.aurora.mutMult).toBeGreaterThan(WEATHER_META.sunny.mutMult);
     expect(WEATHER_META.storm.mutMult).toBeGreaterThan(1);
+  });
+});
+
+describe("releaseFish (phóng sinh)", () => {
+  it("gives small coins for common/uncommon, pet happiness, counts releases", () => {
+    const d = defaultData();
+    const common = { ...FISH_TABLE[0]!, id: "x1" }; // common
+    const r = releaseFish(d, common);
+    expect(r.coins).toBeGreaterThanOrEqual(1);
+    expect(r.data.fishReleased).toBe(1);
+    expect(r.data.petState.happiness).toBeGreaterThan(d.petState.happiness);
+    expect(r.data.game.catCoins).toBe(d.game.catCoins + r.coins);
+  });
+
+  it("rare+ fish give no release coins but still count + happiness", () => {
+    const d = defaultData();
+    const legendary = { ...FISH_TABLE.find((f) => f.rarity === "legendary")!, id: "x2" };
+    const r = releaseFish(d, legendary);
+    expect(r.coins).toBe(0);
+    expect(r.data.fishReleased).toBe(1);
+    expect(r.data.petState.happiness).toBeGreaterThan(d.petState.happiness);
+  });
+
+  it("conservation milestones grant bonus coins once", () => {
+    const d = defaultData();
+    d.fishReleased = 9;
+    const fish = { ...FISH_TABLE[0]!, id: "x3" };
+    const r = releaseFish(d, fish); // 10th release → mốc 10
+    expect(r.conservationMilestone).toBe(10);
+    expect(r.coins).toBeGreaterThan(0);
+    expect(r.data.conservationClaimed).toBe(1);
+    // releasing again doesn't re-grant
+    const r2 = releaseFish(r.data, { ...fish, id: "x4" });
+    expect(r2.conservationMilestone).toBeNull();
+  });
+});
+
+describe("strike minigame", () => {
+  it("strikeGrade maps offset to perfect/good/miss", () => {
+    expect(strikeGrade(0)).toBe("perfect");
+    expect(strikeGrade(0.1)).toBe("perfect");
+    expect(strikeGrade(0.3)).toBe("good");
+    expect(strikeGrade(0.9)).toBe("miss");
+    expect(strikeGrade(-0.2)).toBe("good");
+  });
+
+  it("applyStrike buffs fish or escapes on miss", () => {
+    const fish = { ...FISH_TABLE[0]!, id: "s1", size: 20 };
+    const perfect = applyStrike(fish, "perfect")!;
+    expect(perfect.coins).toBeGreaterThan(fish.coins);
+    expect(perfect.size!).toBeGreaterThan(fish.size!);
+    const miss = applyStrike(fish, "miss");
+    expect(miss).toBeNull();
   });
 });

@@ -2,10 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import { useTracker } from "@/lib/tracker/store";
-import { useStickyState } from "@/lib/useStickyState";
+import {
+  getReleaseStreak,
+  bumpReleaseStreak,
+  resetReleaseStreak,
+  RELEASE_STREAK_EVENT,
+  RELEASE_STREAK_MAX,
+  useStickyState,
+} from "@/lib/useStickyState";
 import { dateStr } from "@/lib/tracker/model";
 import {
   addFishInv,
+  applyStrike,
   biteDelay,
   buyRod,
   canCast,
@@ -27,8 +35,10 @@ import {
   rodTier,
   ROD_AFFIXES,
   ROD_TIERS,
+  releaseFish,
   rollCatchVariant,
   sellValue,
+  strikeGrade,
   WEATHER_META,
   zoneById,
   zoneUnlocked,
@@ -51,6 +61,56 @@ const RADAR_AXES: Array<{ label: string; icon: string; get: (s: RodStats) => num
   { label: "Giá bán", icon: "💰", get: (s) => clamp01((s.coinMult - 1) / 0.38) },
   { label: "Đột biến", icon: "🧬", get: (s) => clamp01((s.mutMult - 1) / 1.25) },
 ];
+
+// ---- Nền nước riêng cho từng vùng câu ----
+const ZONE_SCENE: Record<FishingZoneId, { cls: string; decor: Array<{ e: string; pos: string }> }> =
+  {
+    pond: {
+      cls: "from-sky-200 via-cyan-300 to-blue-400 dark:from-[#123a5e] dark:via-[#0f4c81] dark:to-[#082f54]",
+      decor: [
+        { e: "🌾", pos: "bottom-3 left-4" },
+        { e: "🌿", pos: "bottom-4 left-10" },
+        { e: "🪷", pos: "bottom-6 right-16" },
+        { e: "🪨", pos: "bottom-3 right-8" },
+      ],
+    },
+    creek: {
+      cls: "from-teal-200 via-emerald-300 to-cyan-400 dark:from-[#0b3b3d] dark:via-[#0e4f4a] dark:to-[#083038]",
+      decor: [
+        { e: "🪨", pos: "bottom-4 left-6" },
+        { e: "🌲", pos: "top-4 left-8" },
+        { e: "❄️", pos: "top-8 right-12" },
+        { e: "🐟", pos: "bottom-8 right-20" },
+      ],
+    },
+    river: {
+      cls: "from-blue-300 via-indigo-300 to-sky-400 dark:from-[#14294f] dark:via-[#1a3a6e] dark:to-[#0d1f3d]",
+      decor: [
+        { e: "🌊", pos: "bottom-5 left-8" },
+        { e: "🦆", pos: "top-6 left-16" },
+        { e: "🪵", pos: "bottom-6 right-10" },
+        { e: "☁️", pos: "top-4 right-20" },
+      ],
+    },
+    sea: {
+      cls: "from-slate-400 via-blue-500 to-indigo-600 dark:from-[#0d1b3a] dark:via-[#16294d] dark:to-[#0a1428]",
+      decor: [
+        { e: "🌩️", pos: "top-4 left-10" },
+        { e: "⚡", pos: "top-10 right-14" },
+        { e: "🌀", pos: "bottom-6 left-16" },
+        { e: "⛵", pos: "bottom-4 right-12" },
+      ],
+    },
+    abyss: {
+      cls: "from-purple-950 via-indigo-950 to-black dark:from-[#0d0620] dark:via-[#140a33] dark:to-[#05010f]",
+      decor: [
+        { e: "🫧", pos: "bottom-8 left-10" },
+        { e: "✨", pos: "top-6 left-16" },
+        { e: "🐙", pos: "bottom-5 right-14" },
+        { e: "👁️", pos: "top-10 right-20" },
+      ],
+    },
+  };
 
 function RodRadar({ stats }: { stats: RodStats }) {
   const cx = 70;
@@ -131,8 +191,11 @@ function RodRadar({ stats }: { stats: RodStats }) {
  */
 export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const { data, update } = useTracker();
-  const [phase, setPhase] = useState<"idle" | "waiting" | "caught">("idle");
+  const [phase, setPhase] = useState<"idle" | "waiting" | "strike" | "caught">("idle");
   const [catchFish, setCatchFish] = useState<CaughtFish | null>(null);
+  const pendingFish = useRef<CaughtFish | null>(null); // cá đang chờ giật cần
+  const [strikePos, setStrikePos] = useState(0.5); // 0..1 vị trí kim trên thanh giật
+  const [releaseStreak, setReleaseStreak] = useState(0); // thả cá liên tiếp → câu nhanh hơn
   // Kho cá persist trong AppData.fishInv — migrate bucket sessionStorage cũ 1 lần.
   const inv = data.fishInv ?? [];
   const [casts, setCasts] = useState(0);
@@ -141,6 +204,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const [showDex, setShowDex] = useState(false);
   const day = fishingDayFor(dateStr());
   const zoneDef = zoneById(zone);
+  const scene = ZONE_SCENE[zone];
   const locked = !zoneUnlocked(data, zone);
   const coinMult = day.event ? EVENT_META[day.event].coinMult : 1;
   const quests = dailyFishQuests(dateStr());
@@ -151,6 +215,9 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const invMax = fishInvCapacity(data); // sức chứa kho theo level Kho Vật Tư
   const cooldownMs = rodStats.cooldownSec * 1000;
   const totalCoinMult = coinMult * rodStats.coinMult;
+  // Thả cá liên tiếp → cooldown câu giảm 10%/con, tối đa -50%.
+  const cdMult = Math.max(0.5, 1 - (releaseStreak / RELEASE_STREAK_MAX) * 0.5);
+  const effectiveCooldownMs = cooldownMs * cdMult;
 
   // Migrate bucket sessionStorage cũ → kho persist (chạy 1 lần).
   const migratedRef = useRef(false);
@@ -179,7 +246,40 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const biteTimer = useRef<number | null>(null);
+  const strikeTimer = useRef<number | null>(null);
+  const strikeRaf = useRef<number | null>(null);
   const lastCastAt = useRef(0);
+
+  // Sync release streak từ localStorage (Warehouse cũng ghi vào đây).
+  useEffect(() => {
+    setReleaseStreak(getReleaseStreak());
+    const onChange = () => setReleaseStreak(getReleaseStreak());
+    window.addEventListener(RELEASE_STREAK_EVENT, onChange);
+    return () => window.removeEventListener(RELEASE_STREAK_EVENT, onChange);
+  }, []);
+
+  // Kim giật cần dao động qua lại trong lúc phase === "strike".
+  useEffect(() => {
+    if (phase !== "strike") return;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      // tam giác 0→1→0, chu kỳ ~1.1s
+      const p = ((t - t0) / 1100) % 2;
+      setStrikePos(p <= 1 ? p : 2 - p);
+      strikeRaf.current = requestAnimationFrame(tick);
+    };
+    strikeRaf.current = requestAnimationFrame(tick);
+    strikeTimer.current = window.setTimeout(() => {
+      // hết giờ giật → cá thoát
+      pendingFish.current = null;
+      setPhase("idle");
+      toast("💨 Cá giật mình thoát mất rồi…", { duration: 2500 });
+    }, 1600);
+    return () => {
+      if (strikeRaf.current) cancelAnimationFrame(strikeRaf.current);
+      if (strikeTimer.current) window.clearTimeout(strikeTimer.current);
+    };
+  }, [phase]);
 
   // Countdown ticker — only runs while a cast is on cooldown (max 8s per cast).
   useEffect(() => {
@@ -195,17 +295,53 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     [],
   );
 
+  /** Ghi nhận cá đã giật thành công: dex + nhiệm vụ ngày + ăn mừng. */
+  const landFish = (fish: CaughtFish) => {
+    setCatchFish(fish);
+    setPhase("caught");
+    if (fish.mutation) {
+      toast.success(
+        `${FISH_MUTATIONS[fish.mutation].emoji} ĐỘT BIẾN ${FISH_MUTATIONS[fish.mutation].name.toUpperCase()}! ${fish.name} ×${FISH_MUTATIONS[fish.mutation].mult} giá bán`,
+        { duration: 6000 },
+      );
+    }
+    update((d) => {
+      const landed = landedCatch(d, fish);
+      const c = claimFishQuests(landed);
+      if (c.claimed.length) {
+        toast.success(
+          `📋 Nhiệm vụ xong: ${c.claimed.map((q) => q.desc).join(" · ")} (+${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺)`,
+        );
+      }
+      return c.data;
+    });
+    if (fish.rarity === "legendary" || fish.rarity === "epic") {
+      try {
+        void confetti({
+          particleCount: fish.rarity === "legendary" ? 90 : 45,
+          spread: 75,
+          origin: { y: 0.55 },
+          colors: ["#fbbf24", "#38bdf8", "#a78bfa", "#f472b6"],
+        });
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
   const cast = () => {
     const now = Date.now();
-    if (!canCast(lastCastAt.current, now, cooldownMs) || phase === "waiting" || locked) return;
+    const cd = effectiveCooldownMs;
+    if (!canCast(lastCastAt.current, now, cd) || phase !== "idle" || locked) return;
     lastCastAt.current = now;
     setCasts((c) => c + 1);
     setPhase("waiting");
     setCatchFish(null);
-    setCooldownLeft(Math.ceil(cooldownMs / 1000));
+    setCooldownLeft(Math.ceil(cd / 1000));
     biteTimer.current = window.setTimeout(
       () => {
-        const fish = rollCatchVariant(
+        // Cá cắn → vào phase "strike": người chơi phải giật cần đúng lúc.
+        pendingFish.current = rollCatchVariant(
           pickCatch(Math.random, {
             zone,
             day,
@@ -219,40 +355,31 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
             weatherMutMult: WEATHER_META[day.weather].mutMult,
           },
         );
-        setCatchFish(fish);
-        setPhase("caught");
-        if (fish.mutation) {
-          toast.success(
-            `${FISH_MUTATIONS[fish.mutation].emoji} ĐỘT BIẾN ${FISH_MUTATIONS[fish.mutation].name.toUpperCase()}! ${fish.name} ×${FISH_MUTATIONS[fish.mutation].mult} giá bán`,
-            { duration: 6000 },
-          );
-        }
-        // Ghi nhận cá vào tiến trình ngày + bộ sưu tập + nhận thưởng quest nếu vừa đủ
-        update((d) => {
-          const landed = landedCatch(d, fish);
-          const c = claimFishQuests(landed);
-          if (c.claimed.length) {
-            toast.success(
-              `📋 Nhiệm vụ xong: ${c.claimed.map((q) => q.desc).join(" · ")} (+${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺)`,
-            );
-          }
-          return c.data;
-        });
-        if (fish.rarity === "legendary" || fish.rarity === "epic") {
-          try {
-            void confetti({
-              particleCount: fish.rarity === "legendary" ? 90 : 45,
-              spread: 75,
-              origin: { y: 0.55 },
-              colors: ["#fbbf24", "#38bdf8", "#a78bfa", "#f472b6"],
-            });
-          } catch {
-            /* ignore */
-          }
-        }
+        setStrikePos(0.5);
+        setPhase("strike");
       },
       biteDelay(Math.random, rodStats.biteMult),
     );
+  };
+
+  /** Bấm GIẬT CẦN — chấm điểm theo độ lệch kim so với tâm thanh. */
+  const doStrike = () => {
+    if (phase !== "strike" || !pendingFish.current) return;
+    const fish = pendingFish.current;
+    pendingFish.current = null;
+    const grade = strikeGrade(Math.abs(strikePos - 0.5) * 2);
+    const result = applyStrike(fish, grade);
+    if (!result) {
+      setPhase("idle");
+      toast.error("💨 Giật trượt — cá thoát mất rồi!", { duration: 2500 });
+      return;
+    }
+    if (grade === "perfect") {
+      toast.success("🎯 CHÍNH XÁC! Cá khổng lồ gấp 1.5× size!", { duration: 2500 });
+    } else if (grade === "good") {
+      toast("👍 Giật tốt — cá bự hơn chút!", { duration: 2000 });
+    }
+    landFish(result);
   };
 
   const keepCatch = () => {
@@ -270,9 +397,28 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     }
     setCatchFish(null);
     setPhase("idle");
+    resetReleaseStreak(); // giữ cá vào kho → mất streak thả cá
   };
 
   const releaseCatch = () => {
+    if (!catchFish) return;
+    const fish = catchFish;
+    let coins = 0;
+    let milestone: number | null = null;
+    update((d) => {
+      const r = releaseFish(d, fish);
+      coins = r.coins;
+      milestone = r.conservationMilestone;
+      return r.data;
+    });
+    const streak = bumpReleaseStreak();
+    toast.success(
+      `🌊 Thả ${fish.emoji} ${fish.name} về biển` +
+        (coins > 0 ? ` +${coins} 😺` : "") +
+        (milestone ? ` · 🏆 Mốc bảo tồn ${milestone} cá!` : "") +
+        (streak > 0 ? ` · 🔥 xả cá ×${streak} (câu nhanh hơn)` : ""),
+      { duration: 3500 },
+    );
     setCatchFish(null);
     setPhase("idle");
   };
@@ -503,21 +649,16 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
         </div>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-          {/* Pond scene */}
-          <div className="relative overflow-hidden rounded-2xl border border-sky-900/10 dark:border-white/5 bg-gradient-to-b from-sky-200 via-cyan-300 to-blue-400 dark:from-[#123a5e] dark:via-[#0f4c81] dark:to-[#082f54] h-64">
-            {/* reeds & lilypads */}
-            <span className="absolute bottom-3 left-4 text-2xl" aria-hidden>
-              🌾
-            </span>
-            <span className="absolute bottom-4 left-10 text-xl" aria-hidden>
-              🌿
-            </span>
-            <span className="absolute bottom-6 right-16 text-xl" aria-hidden>
-              🪷
-            </span>
-            <span className="absolute bottom-3 right-8 text-lg" aria-hidden>
-              🪨
-            </span>
+          {/* Pond scene — nền nước riêng theo vùng */}
+          <div
+            className={`relative overflow-hidden rounded-2xl border border-sky-900/10 dark:border-white/5 bg-gradient-to-b ${scene.cls} h-64 transition-all duration-500`}
+          >
+            {/* decor theo vùng */}
+            {scene.decor.map((d, i) => (
+              <span key={i} className={`absolute ${d.pos} text-2xl`} aria-hidden>
+                {d.e}
+              </span>
+            ))}
             <span className="absolute top-4 left-6 text-sm opacity-70" aria-hidden>
               ☁️
             </span>
@@ -566,6 +707,35 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               <span className="absolute left-[56%] top-[30%] animate-bounce text-5xl" aria-hidden>
                 {catchFish.emoji}
               </span>
+            )}
+
+            {/* Strike minigame — giật cần đúng lúc kim vào vùng xanh */}
+            {phase === "strike" && (
+              <div className="absolute inset-x-6 bottom-14 z-10">
+                <div className="rounded-xl border border-amber-300/50 bg-slate-950/75 p-3 shadow-xl backdrop-blur-sm">
+                  <p className="mb-2 animate-pulse text-center text-xs font-extrabold tracking-wide text-amber-300">
+                    🔔 CÁ CẮN! GIẬT CẦN!
+                  </p>
+                  <div className="relative h-4 overflow-hidden rounded-full bg-white/15">
+                    {/* good zone: pos 29%–71% */}
+                    <div className="absolute inset-y-0 left-[29%] right-[29%] bg-amber-300/50" />
+                    {/* perfect zone: pos 41%–59% */}
+                    <div className="absolute inset-y-0 left-[41%] right-[41%] bg-emerald-400/70" />
+                    {/* needle */}
+                    <div
+                      className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+                      style={{ left: `${strikePos * 100}%` }}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    className="mt-2 h-9 w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-extrabold text-white shadow-lg shadow-orange-900/40 hover:from-amber-400 hover:to-orange-400 active:scale-95"
+                    onClick={doStrike}
+                  >
+                    ⚡ GIẬT CẦN!
+                  </Button>
+                </div>
+              </div>
             )}
 
             {/* caught fish card */}
@@ -626,22 +796,27 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                 size="lg"
                 className="h-12 flex-1 rounded-2xl text-sm font-bold"
                 onClick={cast}
-                disabled={phase === "waiting" || cooldownLeft > 0 || locked}
+                disabled={phase !== "idle" || cooldownLeft > 0 || locked}
               >
                 <Waves className="mr-2 h-4 w-4" />
                 {phase === "waiting"
                   ? "Đợi cá cắn…"
-                  : locked
-                    ? `🔒 ${zoneDef.name} — cần ${zoneDef.unlockFish} cá`
-                    : cooldownLeft > 0
-                      ? `Câu lại sau ${cooldownLeft}s`
-                      : `🎣 Câu cá — ${zoneDef.name}`}
+                  : phase === "strike"
+                    ? "⚡ GIẬT CẦN!"
+                    : locked
+                      ? `🔒 ${zoneDef.name} — cần ${zoneDef.unlockFish} cá`
+                      : cooldownLeft > 0
+                        ? `Câu lại sau ${cooldownLeft}s`
+                        : `🎣 Câu cá — ${zoneDef.name}`}
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
               🧪 {casts} lần câu · {inv.length}/{invMax} cá trong kho
-              {kingdomLuck > 1.01 ? ` · 🍀 may mắn vương quốc ×${kingdomLuck.toFixed(2)}` : ""} ·
-              kho quản lý ở node <b>📦 Kho Vật Tư</b> trên bản đồ Vương quốc
+              {kingdomLuck > 1.01 ? ` · 🍀 may mắn vương quốc ×${kingdomLuck.toFixed(2)}` : ""}
+              {releaseStreak > 0
+                ? ` · 🔥 xả cá ×${releaseStreak} — câu nhanh hơn ${Math.round((1 - cdMult) * 100)}%`
+                : ""}{" "}
+              · kho quản lý ở node <b>📦 Kho Vật Tư</b> trên bản đồ Vương quốc
             </p>
 
             {/* Tóm tắt kho — chi tiết ở node Kho Vật Tư */}

@@ -706,6 +706,85 @@ export function removeFishInv(data: AppData, fish: CaughtFish): AppData {
   return { ...data, fishInv: inv.filter((_, i) => i !== idx) };
 }
 
+// ---- Phóng sinh: thả cá về biển lấy thưởng nhỏ thay vì phí slot kho ----
+export const RELEASE_COIN_RATE = 0.1; // cá Thường/Khá được 10% giá bán
+export const RELEASE_HAPPINESS = 6; // pet +vui mỗi lần thả
+export const CONSERVATION_MILESTONES = [10, 50, 100] as const;
+export const CONSERVATION_REWARDS = [10, 50, 150] as const; // 😺 theo mốc
+
+const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
+
+/**
+ * Thưởng phóng sinh 1 con cá: 😺 nhỏ (chỉ cá Thường/Khá) + pet vui hơn +
+ * đếm mốc "Người Bảo Tồn". Caller tự removeFishInv — hàm chỉ tính thưởng.
+ */
+export function releaseFish(
+  data: AppData,
+  fish: CaughtFish,
+): { data: AppData; coins: number; conservationMilestone: number | null } {
+  const smallGame = RARITY_ORDER.indexOf(fish.rarity) <= 1;
+  const releaseCoins = smallGame ? Math.max(1, Math.round(fishPrice(fish) * RELEASE_COIN_RATE)) : 0;
+
+  const prev = data.fishReleased ?? 0;
+  const released = prev + 1;
+  const claimed = data.conservationClaimed ?? 0;
+  let bonus = 0;
+  let milestone: (typeof CONSERVATION_MILESTONES)[number] | null = null;
+  for (let i = 0; i < CONSERVATION_MILESTONES.length; i++) {
+    if (
+      prev < CONSERVATION_MILESTONES[i]! &&
+      released >= CONSERVATION_MILESTONES[i]! &&
+      claimed <= i
+    ) {
+      bonus += CONSERVATION_REWARDS[i]!;
+      milestone = CONSERVATION_MILESTONES[i]!;
+    }
+  }
+  const newClaimed = milestone === null ? claimed : CONSERVATION_MILESTONES.indexOf(milestone) + 1;
+
+  const pet = bumpPet(data.petState, 0, RELEASE_HAPPINESS);
+  const coins = releaseCoins + bonus;
+  return {
+    data: {
+      ...data,
+      petState: pet,
+      fishReleased: released,
+      conservationClaimed: newClaimed,
+      game: { ...data.game, catCoins: data.game.catCoins + coins },
+    },
+    coins,
+    conservationMilestone: milestone,
+  };
+}
+
+// ---- Giật cần (strike minigame) ----
+export type StrikeGrade = "perfect" | "good" | "miss";
+
+/** offset 0 = chính giữa thanh, 1 = mép. */
+export function strikeGrade(offset: number): StrikeGrade {
+  const a = Math.min(1, Math.abs(offset));
+  if (a <= 0.18) return "perfect";
+  if (a <= 0.42) return "good";
+  return "miss";
+}
+
+/** Kết quả giật cần: perfect/good buff cá, miss = cá thoát (null). */
+export function applyStrike(fish: CaughtFish, grade: StrikeGrade): CaughtFish | null {
+  if (grade === "miss") return null;
+  const size0 = fish.size ?? 15;
+  if (grade === "good")
+    return {
+      ...fish,
+      coins: Math.round(fish.coins * 1.1),
+      size: Math.round(size0 * 1.15),
+    };
+  return {
+    ...fish,
+    coins: Math.round(fish.coins * 1.3),
+    size: Math.round(size0 * 1.5),
+  };
+}
+
 // ---- Cần câu (rod tiers + phù phép) ----
 /** Chỉ số tổng hợp của cần câu sau khi cộng dồn bậc cần + affix phù phép. */
 export interface RodStats {
