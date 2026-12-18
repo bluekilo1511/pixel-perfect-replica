@@ -2,7 +2,7 @@
 // bite → sell the catch for 😺 or feed it to the pet. No browser APIs, no
 // timers — the component owns the waiting state, these functions stay testable.
 import type { AppData } from "./model";
-import { addMaterial, dateStr } from "./model";
+import { addMaterial, dateStr, uid } from "./model";
 import { bumpPet, type PetState } from "./gamify";
 import { grantPetXp, type MaterialId } from "./extras";
 
@@ -23,18 +23,28 @@ export interface FishSpec {
 }
 
 export const FISH_TABLE: FishSpec[] = [
-  { emoji: "🐟", name: "Cá Rô", rarity: "common", weight: 34, coins: 3, petXp: 5 },
-  { emoji: "🐠", name: "Cá Bảy Màu", rarity: "common", weight: 22, coins: 4, petXp: 6 },
-  { emoji: "🦐", name: "Tôm Càng", rarity: "common", weight: 14, coins: 5, petXp: 7 },
-  { emoji: "🦀", name: "Cua Đồng", rarity: "uncommon", weight: 10, coins: 8, petXp: 12 },
-  { emoji: "🐡", name: "Cá Nóc", rarity: "uncommon", weight: 8, coins: 9, petXp: 14 },
-  { emoji: "🦑", name: "Mực Ống", rarity: "rare", weight: 5, coins: 14, petXp: 22 },
+  // —— Thường (55) ——
+  { emoji: "🐟", name: "Cá Rô", rarity: "common", weight: 23, coins: 3, petXp: 5 },
+  { emoji: "🐠", name: "Cá Bảy Màu", rarity: "common", weight: 14.5, coins: 4, petXp: 6 },
+  { emoji: "🦐", name: "Tôm Càng", rarity: "common", weight: 9, coins: 5, petXp: 7 },
+  { emoji: "🐟", name: "Cá Trê", rarity: "common", weight: 5, coins: 3, petXp: 5 },
+  { emoji: "🦐", name: "Tép", rarity: "common", weight: 3.5, coins: 4, petXp: 6 },
+  // —— Khá (22) ——
+  { emoji: "🦀", name: "Cua Đồng", rarity: "uncommon", weight: 9, coins: 8, petXp: 12 },
+  { emoji: "🐡", name: "Cá Nóc", rarity: "uncommon", weight: 7, coins: 9, petXp: 14 },
+  { emoji: "🦞", name: "Tôm Hùm", rarity: "uncommon", weight: 4, coins: 12, petXp: 16 },
+  { emoji: "🦀", name: "Cua Biển", rarity: "uncommon", weight: 2, coins: 11, petXp: 15 },
+  // —— Hiếm (15) ——
+  { emoji: "🦑", name: "Mực Ống", rarity: "rare", weight: 6.5, coins: 14, petXp: 22 },
   { emoji: "🦈", name: "Cá Mập Bông", rarity: "rare", weight: 3.5, coins: 18, petXp: 30 },
+  { emoji: "🪼", name: "Sứa Độc", rarity: "rare", weight: 3, coins: 16, petXp: 26 },
+  { emoji: "🦑", name: "Mực Khổng Lồ", rarity: "rare", weight: 2, coins: 20, petXp: 34 },
+  // —— Sử thi (6) ——
   {
     emoji: "🐙",
     name: "Bạch Tuộc",
     rarity: "epic",
-    weight: 2.2,
+    weight: 2,
     coins: 30,
     petXp: 50,
     material: "magicFeather",
@@ -43,18 +53,55 @@ export const FISH_TABLE: FishSpec[] = [
     emoji: "🐋",
     name: "Cá Voi Bụi Sao",
     rarity: "epic",
-    weight: 1,
+    weight: 1.2,
     coins: 45,
     petXp: 80,
     material: "starShard",
   },
   {
+    emoji: "🦈",
+    name: "Cá Mập Búa",
+    rarity: "epic",
+    weight: 1.7,
+    coins: 40,
+    petXp: 65,
+    material: "magicFeather",
+  },
+  {
+    emoji: "🐙",
+    name: "Rồng Mực",
+    rarity: "epic",
+    weight: 1.1,
+    coins: 48,
+    petXp: 70,
+    material: "starShard",
+  },
+  // —— Huyền thoại (2) ——
+  {
     emoji: "🐉",
     name: "Rồng Vàng Hồ Gươm",
     rarity: "legendary",
-    weight: 0.3,
+    weight: 0.9,
     coins: 120,
     petXp: 200,
+    material: "mysticHerb",
+  },
+  {
+    emoji: "🦄",
+    name: "Kỳ Lân Biển",
+    rarity: "legendary",
+    weight: 0.7,
+    coins: 160,
+    petXp: 280,
+    material: "starShard",
+  },
+  {
+    emoji: "👹",
+    name: "Yêu Tinh Hồ",
+    rarity: "legendary",
+    weight: 0.4,
+    coins: 220,
+    petXp: 380,
     material: "mysticHerb",
   },
 ];
@@ -82,8 +129,8 @@ export function canCast(lastCastAt: number, now: number, cooldownMs = CAST_COOLD
   return now - lastCastAt >= cooldownMs;
 }
 
-export function sellValue(fish: FishSpec[], coinMult = 1): number {
-  return Math.round(fish.reduce((a, f) => a + f.coins, 0) * coinMult);
+export function sellValue(fish: CaughtFish[], coinMult = 1): number {
+  return Math.round(fish.reduce((a, f) => a + fishPrice(f), 0) * coinMult);
 }
 
 // ==================== FISCH-STYLE: zones / weather / events / quests ====================
@@ -348,7 +395,7 @@ export function landedCatch(data: AppData, fish: FishSpec): AppData {
  *  và cộng soldCoins vào tiến trình nhiệm vụ ngày. */
 export function sellCatch(
   data: AppData,
-  fish: FishSpec[],
+  fish: CaughtFish[],
   opts: { coinMult?: number } = {},
 ): AppData {
   if (!fish.length) return data;
@@ -365,10 +412,10 @@ export function sellCatch(
  *  The fish's guaranteed material (epic+) is still collected. */
 export function feedCatch(
   data: AppData,
-  fish: FishSpec,
+  fish: CaughtFish,
 ): { data: AppData; pet: PetState; levelsGained: number; evolved: boolean } {
   const pet = bumpPet(data.petState, 18, 12);
-  const xp = grantPetXp(pet, fish.petXp);
+  const xp = grantPetXp(pet, fishPetXp(fish));
   let next: AppData = bumpDex({ ...data, petState: xp.pet }, [fish]);
   next = withFishDay(next, (s) => ({ fed: s.fed + 1 }));
   if (fish.material) next = addMaterial(next, fish.material, 1);
@@ -460,15 +507,23 @@ export function claimFishQuests(data: AppData): { data: AppData; claimed: FishQu
 /** Weighted random pick — ctx.zone giới hạn bảng cá, ctx.day áp thời tiết/event. */
 export function pickCatch(
   random: () => number = Math.random,
-  ctx: { zone?: FishingZoneId | null; day?: FishingDay | null } = {},
+  ctx: { zone?: FishingZoneId | null; day?: FishingDay | null; rodLuck?: number } = {},
 ): FishSpec {
   const zone = ctx.zone ? zoneById(ctx.zone) : null;
   const table = zone ? zoneTable(zone) : FISH_TABLE;
+  const luck = ctx.rodLuck ?? 1;
   const wm = (r: Rarity) => {
-    if (!ctx.day) return 1;
+    // Cần câu: nhân weight cá Hiếm/Sử thi/Huyền thoại; Khá hưởng nửa hiệu ứng.
+    const rodMult =
+      r === "rare" || r === "epic" || r === "legendary"
+        ? luck
+        : r === "uncommon"
+          ? 1 + (luck - 1) * 0.5
+          : 1;
+    if (!ctx.day) return rodMult;
     const w = WEATHER_META[ctx.day.weather].rates[r] ?? 1;
     const e = ctx.day.event ? (EVENT_META[ctx.day.event].rates[r] ?? 1) : 1;
-    return w * e;
+    return rodMult * w * e;
   };
   const weights = table.map((f) => f.weight * wm(f.rarity));
   const total = weights.reduce((a, w) => a + w, 0);
@@ -478,4 +533,195 @@ export function pickCatch(
     if (roll <= 0) return table[i]!;
   }
   return table[table.length - 1]!;
+}
+
+// ==================== ĐỘT BIẾN (mutations) + KÍCH CỠ + CẦN CÂU + KHO ĐỒ ====================
+
+/** Đột biến ngẫu nhiên của một con cá — kiểu Fisch: vàng/kim cương/cầu vồng/bóng tối. */
+export type FishMutation = "golden" | "diamond" | "rainbow" | "shadow";
+
+export const FISH_MUTATIONS: Record<
+  FishMutation,
+  { emoji: string; name: string; mult: number; weight: number }
+> = {
+  golden: { emoji: "🪙", name: "Lấp lánh Vàng", mult: 3, weight: 0.03 },
+  shadow: { emoji: "🌑", name: "Bóng Tối", mult: 2, weight: 0.02 },
+  diamond: { emoji: "💎", name: "Kim Cương", mult: 6, weight: 0.008 },
+  rainbow: { emoji: "🌈", name: "Cầu Vồng", mult: 10, weight: 0.003 },
+};
+
+/** Cá cụ thể trong xô/kho — FishSpec + id, đột biến, kích cỡ cm. */
+export type CaughtFish = FishSpec & {
+  id?: string | undefined;
+  mutation?: FishMutation | undefined;
+  /** Chiều dài cm — hiển thị + thưởng nhỏ khi bán/cho pet ăn. */
+  size?: number | undefined;
+};
+
+const SIZE_RANGE: Record<Rarity, [number, number]> = {
+  common: [8, 22],
+  uncommon: [15, 35],
+  rare: [25, 55],
+  epic: [45, 95],
+  legendary: [80, 220],
+};
+
+/** Roll đột biến + kích cỡ cho một con vừa cắn. Event ngày nhân đôi tỉ lệ đột biến. */
+export function rollCatchVariant(
+  base: FishSpec,
+  opts: { event?: boolean; rodLuck?: number } = {},
+  random: () => number = Math.random,
+): CaughtFish {
+  const [lo, hi] = SIZE_RANGE[base.rarity];
+  const size = Math.round(lo + random() * (hi - lo));
+
+  // Tổng weight đột biến, nhân theo event & cần câu (trần 50% tỉ lệ đột biến)
+  const luck = opts.rodLuck ?? 1;
+  const eventMult = opts.event ? 2 : 1;
+  const entries = (
+    Object.entries(FISH_MUTATIONS) as Array<[FishMutation, (typeof FISH_MUTATIONS)[FishMutation]]>
+  ).map(([id, m]) => ({ id, m, w: m.weight * eventMult * luck }));
+  const totalMut = Math.min(
+    0.5,
+    entries.reduce((a, e) => a + e.w, 0),
+  );
+
+  let mutation: FishMutation | undefined;
+  if (random() < totalMut) {
+    let pick = random() * totalMut;
+    for (const e of entries) {
+      pick -= e.w;
+      if (pick <= 0) {
+        mutation = e.id;
+        break;
+      }
+    }
+  }
+  return { ...base, id: uid("fish"), mutation, size };
+}
+
+/** Giá bán thực của một con cá: base × đột biến × thưởng kích cỡ. */
+export function fishPrice(f: CaughtFish): number {
+  const mut = f.mutation ? FISH_MUTATIONS[f.mutation].mult : 1;
+  const sizeBonus = 1 + Math.min(0.6, (f.size ?? 0) / 400);
+  return Math.round(f.coins * mut * sizeBonus);
+}
+
+/** Pet XP khi cho ăn — cá to cho nhiều XP hơn một chút. */
+export function fishPetXp(f: CaughtFish): number {
+  return f.petXp + Math.floor((f.size ?? 0) / 25);
+}
+
+// ---- Kho đồ cá (persist trong AppData.fishInv, tối đa 60 con) ----
+export const FISH_INV_MAX = 60;
+
+export function normalizeFishInv(raw: unknown): CaughtFish[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CaughtFish[] = [];
+  for (const x of raw) {
+    if (!x || typeof x !== "object") continue;
+    const r = x as Record<string, unknown>;
+    if (typeof r.name !== "string" || typeof r.emoji !== "string") continue;
+    const spec = FISH_TABLE.find((f) => f.name === r.name);
+    const rarity = (spec?.rarity ?? r.rarity) as Rarity;
+    if (!["common", "uncommon", "rare", "epic", "legendary"].includes(rarity)) continue;
+    const mut =
+      typeof r.mutation === "string" && r.mutation in FISH_MUTATIONS
+        ? (r.mutation as FishMutation)
+        : undefined;
+    out.push({
+      ...(spec ?? {
+        emoji: r.emoji as string,
+        name: r.name,
+        rarity,
+        weight: 0,
+        coins: Math.max(1, Math.round(Number(r.coins)) || 1),
+        petXp: Math.max(1, Math.round(Number(r.petXp)) || 1),
+      }),
+      id: typeof r.id === "string" ? r.id : uid("fish"),
+      mutation: mut,
+      size: typeof r.size === "number" && r.size > 0 ? Math.round(r.size) : undefined,
+    });
+    if (out.length >= FISH_INV_MAX) break;
+  }
+  return out;
+}
+
+/** Thêm cá vào kho — trả ok=false khi kho đầy (cá vẫn được tính ngày/dex). */
+export function addFishInv(data: AppData, fish: CaughtFish): { data: AppData; ok: boolean } {
+  const inv = data.fishInv ?? [];
+  if (inv.length >= FISH_INV_MAX) return { data, ok: false };
+  const withId = fish.id ? fish : { ...fish, id: uid("fish") };
+  return { data: { ...data, fishInv: [...inv, withId] }, ok: true };
+}
+
+/** Bỏ một con khỏi kho theo id (hoặc tham chiếu object). */
+export function removeFishInv(data: AppData, fish: CaughtFish): AppData {
+  const inv = data.fishInv ?? [];
+  const idx = inv.findIndex((f) => (fish.id && f.id === fish.id) || f === fish);
+  if (idx < 0) return data;
+  return { ...data, fishInv: inv.filter((_, i) => i !== idx) };
+}
+
+// ---- Cần câu (rod tiers) ----
+export interface RodTier {
+  name: string;
+  emoji: string;
+  price: number; // 😺 — 0 = miễn phí
+  cooldownSec: number;
+  luck: number; // nhân weight rarity cao + tỉ lệ đột biến
+  desc: string;
+}
+
+export const ROD_TIERS: RodTier[] = [
+  {
+    name: "Cần Tre",
+    emoji: "🎋",
+    price: 0,
+    cooldownSec: 8,
+    luck: 1,
+    desc: "Cần mặc định — câu ổn định.",
+  },
+  {
+    name: "Cần Sắt",
+    emoji: "🔩",
+    price: 150,
+    cooldownSec: 6,
+    luck: 1.15,
+    desc: "Câu nhanh hơn 25%, may mắn +15%.",
+  },
+  {
+    name: "Cần Vàng",
+    emoji: "🌟",
+    price: 400,
+    cooldownSec: 4.5,
+    luck: 1.3,
+    desc: "Câu nhanh gấp đôi, may mắn +30%.",
+  },
+  {
+    name: "Cần Kim Cương",
+    emoji: "💠",
+    price: 1000,
+    cooldownSec: 3,
+    luck: 1.5,
+    desc: "Cần tối thượng — may mắn +50%.",
+  },
+];
+
+export function rodTier(data: AppData): RodTier {
+  const i = Math.max(0, Math.min(ROD_TIERS.length - 1, Math.round(data.fishRod ?? 0)));
+  return ROD_TIERS[i]!;
+}
+
+/** Mua/nâng cần câu — phải nâng tuần tự, mỗi bậc 1 lần. */
+export function buyRod(data: AppData, tierIndex: number): AppData {
+  const cur = Math.max(0, Math.round(data.fishRod ?? 0));
+  if (tierIndex !== cur + 1 || tierIndex >= ROD_TIERS.length) return data;
+  const tier = ROD_TIERS[tierIndex]!;
+  if (data.game.catCoins < tier.price) return data;
+  return {
+    ...data,
+    game: { ...data.game, catCoins: data.game.catCoins - tier.price },
+    fishRod: tierIndex,
+  };
 }

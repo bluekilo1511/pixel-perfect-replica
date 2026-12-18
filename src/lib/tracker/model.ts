@@ -28,7 +28,14 @@ import {
 } from "./gamify";
 import { defaultMarket, type MarketState } from "./market";
 import { defaultKingdom, normalizeKingdom, type KingdomState } from "./kingdom";
-import { defaultFishDay, normalizeFishDay, normalizeFishDex, type FishDayState } from "./fishing";
+import {
+  defaultFishDay,
+  normalizeFishDay,
+  normalizeFishDex,
+  normalizeFishInv,
+  type CaughtFish,
+  type FishDayState,
+} from "./fishing";
 import {
   normalizeSubjectCombos,
   removeSubjectFromCombos,
@@ -448,6 +455,8 @@ export interface AppData {
   fishCaught?: number; // lifetime fish caught — feeds the Fishing Spot building level
   fishDay?: FishDayState; // today's fishing counters + claimed quests (see fishing.ts)
   fishDex?: Record<string, number>; // fish name -> times caught (collection log)
+  fishInv?: CaughtFish[]; // persistent fish inventory (kho cá, max 60)
+  fishRod?: number; // equipped rod tier index (see ROD_TIERS in fishing.ts)
   ownerName?: string; // display name in the header, editable
   challenge: ChallengeState; // daily random challenge claim state (see challenges.ts)
   interruptionLog: string[]; // ISO timestamps of pauses & break-ins, for the distraction chart
@@ -602,6 +611,8 @@ export function defaultData(): AppData {
     fishCaught: 0,
     fishDay: defaultFishDay(),
     fishDex: {},
+    fishInv: [],
+    fishRod: 0,
     workouts: [],
     workoutRoutines: [],
     meditations: [],
@@ -1004,6 +1015,8 @@ export function migrate(raw: unknown): AppData {
     fishCaught: Math.max(0, Math.round(num(r.fishCaught, 0))),
     fishDay: normalizeFishDay(r.fishDay),
     fishDex: normalizeFishDex(r.fishDex),
+    fishInv: normalizeFishInv(r.fishInv),
+    fishRod: Math.max(0, Math.min(3, Math.round(num(r.fishRod, 0)))),
     subjects: Array.isArray(r.subjects)
       ? [
           ...new Set(

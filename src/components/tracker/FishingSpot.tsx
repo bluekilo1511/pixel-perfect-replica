@@ -5,28 +5,36 @@ import { useTracker } from "@/lib/tracker/store";
 import { useStickyState } from "@/lib/useStickyState";
 import { dateStr } from "@/lib/tracker/model";
 import {
+  addFishInv,
   biteDelay,
+  buyRod,
   canCast,
-  CAST_COOLDOWN_MS,
   claimFishQuests,
   dailyFishQuests,
   EVENT_META,
   feedCatch,
   fishingDayFor,
   fishDayState,
+  fishPrice,
   fishQuestProgress,
   FISHING_ZONES,
+  FISH_INV_MAX,
+  FISH_MUTATIONS,
   FISH_TABLE,
   landedCatch,
   pickCatch,
   RARITY_META,
+  removeFishInv,
+  rodTier,
+  ROD_TIERS,
+  rollCatchVariant,
   sellCatch,
   sellValue,
   WEATHER_META,
   zoneById,
   zoneUnlocked,
+  type CaughtFish,
   type FishingZoneId,
-  type FishSpec,
 } from "@/lib/tracker/fishing";
 import { MATERIALS } from "@/lib/tracker/extras";
 import { Button } from "@/components/ui/button";
@@ -41,17 +49,9 @@ import { Fish, Waves, Coins, Drumstick, Trophy, Lock, ScrollText } from "lucide-
 export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const { data, update } = useTracker();
   const [phase, setPhase] = useState<"idle" | "waiting" | "caught">("idle");
-  const [catchFish, setCatchFish] = useState<FishSpec | null>(null);
-  // Bucket survives unmounts (map overlays, tab switches) via sessionStorage.
-  const [bucket, setBucket] = useState<FishSpec[]>(() => {
-    try {
-      const raw = sessionStorage.getItem("ppr-fishing-bucket");
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? (parsed as FishSpec[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [catchFish, setCatchFish] = useState<CaughtFish | null>(null);
+  // Kho cá persist trong AppData.fishInv — migrate bucket sessionStorage cũ 1 lần.
+  const inv = data.fishInv ?? [];
   const [casts, setCasts] = useState(0);
   const [cooldownLeft, setCooldownLeft] = useState(0);
   const [zone, setZone] = useStickyState<FishingZoneId>("ppr:fish-zone", "pond");
@@ -62,13 +62,35 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const coinMult = day.event ? EVENT_META[day.event].coinMult : 1;
   const quests = dailyFishQuests(dateStr());
   const dayState = fishDayState(data);
+  const rod = rodTier(data);
+  const cooldownMs = rod.cooldownSec * 1000;
+
+  // Migrate bucket sessionStorage cũ → kho persist (chạy 1 lần).
+  const migratedRef = useRef(false);
   useEffect(() => {
+    if (migratedRef.current) return;
+    migratedRef.current = true;
     try {
-      sessionStorage.setItem("ppr-fishing-bucket", JSON.stringify(bucket));
+      const raw = sessionStorage.getItem("ppr-fishing-bucket");
+      if (!raw) return;
+      sessionStorage.removeItem("ppr-fishing-bucket");
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.length) return;
+      update((d) => {
+        let next = d;
+        for (const f of parsed as CaughtFish[]) {
+          if (f && typeof f === "object" && typeof f.name === "string") {
+            const r = addFishInv(next, f);
+            next = r.data;
+          }
+        }
+        return next;
+      });
     } catch {
-      /* storage full/blocked — bucket stays in memory */
+      /* ignore */
     }
-  }, [bucket]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const biteTimer = useRef<number | null>(null);
   const lastCastAt = useRef(0);
 
@@ -88,16 +110,25 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
 
   const cast = () => {
     const now = Date.now();
-    if (!canCast(lastCastAt.current, now) || phase === "waiting" || locked) return;
+    if (!canCast(lastCastAt.current, now, cooldownMs) || phase === "waiting" || locked) return;
     lastCastAt.current = now;
     setCasts((c) => c + 1);
     setPhase("waiting");
     setCatchFish(null);
-    setCooldownLeft(Math.ceil(CAST_COOLDOWN_MS / 1000));
+    setCooldownLeft(Math.ceil(cooldownMs / 1000));
     biteTimer.current = window.setTimeout(() => {
-      const fish = pickCatch(Math.random, { zone, day });
+      const fish = rollCatchVariant(pickCatch(Math.random, { zone, day, rodLuck: rod.luck }), {
+        event: !!day.event,
+        rodLuck: rod.luck,
+      });
       setCatchFish(fish);
       setPhase("caught");
+      if (fish.mutation) {
+        toast.success(
+          `${FISH_MUTATIONS[fish.mutation].emoji} ĐỘT BIẾN ${FISH_MUTATIONS[fish.mutation].name.toUpperCase()}! ${fish.name} ×${FISH_MUTATIONS[fish.mutation].mult} giá bán`,
+          { duration: 6000 },
+        );
+      }
       // Ghi nhận cá vào tiến trình ngày + bộ sưu tập + nhận thưởng quest nếu vừa đủ
       update((d) => {
         const landed = landedCatch(d, fish);
@@ -126,7 +157,19 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
 
   const keepCatch = () => {
     if (!catchFish) return;
-    setBucket((b) => [...b, catchFish]);
+    let ok = true;
+    update((d) => {
+      const r = addFishInv(d, catchFish);
+      ok = r.ok;
+      return r.data;
+    });
+    if (ok) {
+      toast.success(
+        `🪣 ${catchFish.name} vào kho (${(data.fishInv?.length ?? 0) + 1}/${FISH_INV_MAX})`,
+      );
+    } else {
+      toast.error(`Kho đầy ${FISH_INV_MAX} con — bán bớt rồi câu tiếp nhé!`);
+    }
     setCatchFish(null);
     setPhase("idle");
   };
@@ -137,21 +180,20 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   };
 
   const handleSellAll = () => {
-    if (!bucket.length) return;
-    const coins = sellValue(bucket, coinMult);
+    if (!inv.length) return;
+    const coins = sellValue(inv, coinMult);
     let questNote = "";
     update((d) => {
-      const sold = sellCatch(d, bucket, { coinMult });
+      const sold = sellCatch(d, inv, { coinMult });
       const c = claimFishQuests(sold);
       if (c.claimed.length)
         questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
-      return c.data;
+      return { ...c.data, fishInv: [] };
     });
-    toast.success(`💰 Bán ${bucket.length} con cá được +${coins} 😺${questNote}!`);
-    setBucket([]);
+    toast.success(`💰 Bán ${inv.length} con cá được +${coins} 😺${questNote}!`);
   };
 
-  const handleFeed = (fish: FishSpec) => {
+  const handleFeed = (fish: CaughtFish) => {
     let evolved = false;
     let questNote = "";
     update((d) => {
@@ -160,9 +202,8 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
       const c = claimFishQuests(r.data);
       if (c.claimed.length)
         questNote = ` · 📋 +${c.claimed.reduce((a, q) => a + q.reward, 0)} 😺 nhiệm vụ`;
-      return c.data;
+      return removeFishInv(c.data, fish);
     });
-    setBucket((b) => b.filter((f) => f !== fish));
     toast.success(
       (evolved
         ? `🐾 Pet ăn ${fish.emoji} ${fish.name} và TIẾN HÓA! ✨`
@@ -170,7 +211,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     );
   };
 
-  const biggest = bucket.reduce<FishSpec | null>(
+  const biggest = inv.reduce<CaughtFish | null>(
     (best, f) => (!best || f.petXp > best.petXp ? f : best),
     null,
   );
@@ -224,13 +265,13 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </p>
             </div>
           </div>
-          {bucket.length > 0 && (
+          {inv.length > 0 && (
             <Button
               onClick={handleSellAll}
               className="rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 hover:from-amber-400 hover:to-orange-400"
             >
               <Coins className="mr-1.5 h-3.5 w-3.5" />
-              Bán tất cả ({bucket.length}) +{sellValue(bucket, coinMult)} 😺
+              Bán tất cả ({inv.length}) +{sellValue(inv, coinMult)} 😺
               {coinMult > 1 ? " ✨" : ""}
             </Button>
           )}
@@ -330,6 +371,49 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
           </div>
         )}
 
+        {/* Cần câu — nâng cấp bằng 😺 */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-400/20 bg-amber-500/5 px-3 py-2.5">
+          <span className="text-xs font-bold text-amber-800 dark:text-amber-200">🎣 Cần câu:</span>
+          {ROD_TIERS.map((t, i) => {
+            const owned = i <= Math.round(data.fishRod ?? 0);
+            const isNext = i === Math.round(data.fishRod ?? 0) + 1;
+            const afford = data.game.catCoins >= t.price;
+            return (
+              <button
+                key={t.name}
+                type="button"
+                disabled={!isNext || !afford}
+                onClick={() => {
+                  update((d) => buyRod(d, i));
+                  toast.success(`🎣 Nâng cấp ${t.emoji} ${t.name}! ${t.desc}`);
+                }}
+                title={
+                  owned
+                    ? `${t.name} — ${t.desc}`
+                    : isNext
+                      ? `Mua ${t.name} — ${t.price} 😺`
+                      : "Nâng tuần tự từng bậc"
+                }
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  owned
+                    ? "border-amber-400/60 bg-amber-500/20 text-amber-800 dark:text-amber-200"
+                    : isNext && afford
+                      ? "border-amber-400/50 bg-amber-500/10 text-amber-800 dark:text-amber-200 hover:bg-amber-500/20"
+                      : "border-white/10 bg-white/5 text-slate-400 opacity-60 cursor-not-allowed"
+                }`}
+              >
+                <span>{t.emoji}</span>
+                {t.name}
+                {!owned && <span className="text-amber-600 dark:text-amber-400">{t.price}😺</span>}
+                {owned && <span className="text-emerald-600 dark:text-emerald-400">✓</span>}
+              </button>
+            );
+          })}
+          <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">
+            {rod.emoji} {rod.name} — cooldown {rod.cooldownSec}s · may mắn ×{rod.luck}
+          </span>
+        </div>
+
         <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
           {/* Pond scene */}
           <div className="relative overflow-hidden rounded-2xl border border-sky-900/10 dark:border-white/5 bg-gradient-to-b from-sky-200 via-cyan-300 to-blue-400 dark:from-[#123a5e] dark:via-[#0f4c81] dark:to-[#082f54] h-64">
@@ -400,9 +484,20 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
             {phase === "caught" && catchFish && (
               <div className="absolute inset-x-3 bottom-3 rounded-xl border border-white/40 bg-white/85 dark:bg-slate-900/85 p-3 text-center backdrop-blur-sm">
                 <p className="text-3xl leading-none">{catchFish.emoji}</p>
-                <p className="mt-1 text-sm font-bold">{catchFish.name}</p>
+                <p className="mt-1 text-sm font-bold">
+                  {catchFish.name}
+                  {catchFish.size ? ` · ${catchFish.size}cm` : ""}
+                </p>
+                {catchFish.mutation && (
+                  <p className="text-[11px] font-extrabold text-amber-600 dark:text-amber-300">
+                    {FISH_MUTATIONS[catchFish.mutation].emoji}{" "}
+                    {FISH_MUTATIONS[catchFish.mutation].name} ×
+                    {FISH_MUTATIONS[catchFish.mutation].mult}
+                  </p>
+                )}
                 <p className={`text-[11px] font-semibold ${RARITY_META[catchFish.rarity].text}`}>
-                  {RARITY_META[catchFish.rarity].label} · +{catchFish.coins} 😺 hoặc cho pet ăn
+                  {RARITY_META[catchFish.rarity].label} · +{fishPrice(catchFish)} 😺 (×
+                  {coinMult}) hoặc cho pet ăn
                 </p>
                 {catchFish.material && (
                   <p className="text-[11px] text-purple-600 dark:text-purple-300">
@@ -412,7 +507,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
                 )}
                 <div className="mt-2 flex justify-center gap-2">
                   <Button size="sm" className="h-7 text-xs" onClick={keepCatch}>
-                    🪣 Giữ lại
+                    🪣 Vào kho
                   </Button>
                   <Button
                     size="sm"
@@ -456,30 +551,35 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              🧪 {casts} lần câu · {bucket.length} cá trong xô
+              🧪 {casts} lần câu · {inv.length}/{FISH_INV_MAX} cá trong kho
               {biggest ? ` · To nhất: ${biggest.emoji} ${biggest.name}` : ""}
             </p>
 
             <div className="max-h-64 flex-1 space-y-2 overflow-y-auto pr-1">
-              {bucket.length === 0 ? (
+              {inv.length === 0 ? (
                 <div className="flex h-full min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed border-sky-300/60 dark:border-sky-500/30 py-6 text-center">
                   <Fish className="mb-1 h-6 w-6 text-sky-400/60" />
                   <p className="text-xs text-muted-foreground">
-                    Xô đang trống — câu cá rồi bấm "Giữ lại" nhé!
+                    Kho đang trống — câu cá rồi bấm "Giữ lại" nhé! (tối đa {FISH_INV_MAX} con)
                   </p>
                 </div>
               ) : (
-                bucket.map((f, i) => (
+                inv.map((f, i) => (
                   <div
-                    key={`${f.name}-${i}`}
+                    key={f.id ?? `${f.name}-${i}`}
                     className={`group flex items-center justify-between gap-2 rounded-xl border ${RARITY_META[f.rarity].ring} bg-white/70 dark:bg-white/[0.03] p-2.5 backdrop-blur-sm`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="text-xl leading-none">{f.emoji}</span>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold">{f.name}</p>
+                        <p className="truncate text-xs font-semibold">
+                          {f.name}
+                          {f.size ? ` · ${f.size}cm` : ""}
+                          {f.mutation ? ` ${FISH_MUTATIONS[f.mutation].emoji}` : ""}
+                        </p>
                         <p className={`text-[10px] font-medium ${RARITY_META[f.rarity].text}`}>
-                          {RARITY_META[f.rarity].label} · {f.coins} 😺 · pet +{f.petXp} XP
+                          {RARITY_META[f.rarity].label} · {fishPrice(f)} 😺 · pet +
+                          {f.petXp + Math.floor((f.size ?? 0) / 25)} XP
                         </p>
                       </div>
                     </div>

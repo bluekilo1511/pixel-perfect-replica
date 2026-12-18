@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addFishInv,
   biteDelay,
+  buyRod,
   canCast,
   CAST_COOLDOWN_MS,
   claimFishQuests,
@@ -9,11 +11,19 @@ import {
   feedCatch,
   fishingDayFor,
   fishDayState,
+  fishPetXp,
+  fishPrice,
   FISHING_ZONES,
+  FISH_INV_MAX,
+  FISH_MUTATIONS,
   FISH_TABLE,
   FISH_TOTAL_WEIGHT,
   landedCatch,
   pickCatch,
+  removeFishInv,
+  rodTier,
+  ROD_TIERS,
+  rollCatchVariant,
   sellCatch,
   sellValue,
   WEATHER_META,
@@ -160,5 +170,85 @@ describe("daily counters + quests", () => {
       const r2 = claimFishQuests(r1.data);
       expect(r2.claimed).toHaveLength(0);
     }
+  });
+});
+
+describe("mutations / size / rods / inventory", () => {
+  it("FISH_TABLE still sums to 100 with the bigger roster", () => {
+    expect(FISH_TOTAL_WEIGHT).toBeCloseTo(100, 5);
+    expect(FISH_TABLE.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it("rollCatchVariant assigns id, size and occasional mutation", () => {
+    const base = FISH_TABLE[0]!;
+    const plain = rollCatchVariant(base, {}, () => 0.99);
+    expect(plain.id).toBeTruthy();
+    expect(plain.size).toBeGreaterThan(0);
+    expect(plain.mutation).toBeUndefined();
+
+    // force a mutation roll: first random() < totalMut → pick rainbow-heavy rng
+    const mut = rollCatchVariant(base, { event: true, rodLuck: 1.5 }, () => 0.0001);
+    expect(mut.mutation).toBeDefined();
+    expect(FISH_MUTATIONS[mut.mutation!].mult).toBeGreaterThan(1);
+  });
+
+  it("fishPrice multiplies mutation and size bonus", () => {
+    const base = FISH_TABLE[0]!;
+    expect(fishPrice(base)).toBe(base.coins);
+    const golden = { ...base, mutation: "golden" as const, size: 400 };
+    // 3 😺 × 3 (mutation) × (1 + 0.6 size cap→ min(0.6, 1)=0.6 → ×1.6) = round(3*3*1.6)=14
+    expect(fishPrice(golden)).toBe(Math.round(base.coins * 3 * 1.6));
+  });
+
+  it("sellValue uses fishPrice so mutated fish sell for more", () => {
+    const base = FISH_TABLE[0]!;
+    const mut = { ...base, mutation: "diamond" as const };
+    expect(sellValue([mut])).toBeGreaterThan(sellValue([base]));
+  });
+
+  it("fishPetXp grows with size", () => {
+    const base = FISH_TABLE[0]!;
+    expect(fishPetXp({ ...base, size: 200 })).toBeGreaterThan(fishPetXp(base));
+  });
+
+  it("addFishInv/removeFishInv manage the persistent inventory", () => {
+    let d = defaultData();
+    const fish = rollCatchVariant(FISH_TABLE[0]!);
+    const r1 = addFishInv(d, fish);
+    expect(r1.ok).toBe(true);
+    expect(r1.data.fishInv).toHaveLength(1);
+    d = r1.data;
+    const r2 = removeFishInv(d, fish);
+    expect(r2.fishInv).toHaveLength(0);
+  });
+
+  it("addFishInv refuses when inventory is full", () => {
+    const d = defaultData();
+    d.fishInv = Array.from({ length: FISH_INV_MAX }, (_, i) => ({
+      ...FISH_TABLE[0]!,
+      id: `f${i}`,
+    }));
+    const r = addFishInv(d, rollCatchVariant(FISH_TABLE[0]!));
+    expect(r.ok).toBe(false);
+    expect(r.data.fishInv).toHaveLength(FISH_INV_MAX);
+  });
+
+  it("buyRod upgrades sequentially and spends coins", () => {
+    const d = defaultData();
+    expect(rodTier(d).name).toBe(ROD_TIERS[0]!.name);
+    // can't skip to tier 2
+    expect(buyRod(d, 2)).toBe(d);
+    // can't afford tier 1 with 0 coins
+    expect(buyRod(d, 1)).toBe(d);
+    d.game.catCoins = 1000;
+    const r1 = buyRod(d, 1);
+    expect(r1.fishRod).toBe(1);
+    expect(r1.game.catCoins).toBe(850);
+    expect(rodTier(r1).cooldownSec).toBe(ROD_TIERS[1]!.cooldownSec);
+    const r2 = buyRod(r1, 2);
+    expect(r2.fishRod).toBe(2);
+    expect(r2.game.catCoins).toBe(450);
+    // max tier reached — buying again does nothing
+    expect(buyRod({ ...r2, fishRod: 3 }, 3)).toEqual({ ...r2, fishRod: 3 });
   });
 });
