@@ -13,7 +13,6 @@ import {
 import { dateStr } from "@/lib/tracker/model";
 import {
   addFishInv,
-  applyStrike,
   biteDelay,
   buyRod,
   canCast,
@@ -38,7 +37,6 @@ import {
   releaseFish,
   rollCatchVariant,
   sellValue,
-  strikeGrade,
   WEATHER_META,
   zoneById,
   zoneUnlocked,
@@ -194,7 +192,6 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   const [phase, setPhase] = useState<"idle" | "waiting" | "strike" | "caught">("idle");
   const [catchFish, setCatchFish] = useState<CaughtFish | null>(null);
   const pendingFish = useRef<CaughtFish | null>(null); // cá đang chờ giật cần
-  const [strikePos, setStrikePos] = useState(0.5); // 0..1 vị trí kim trên thanh giật
   const [releaseStreak, setReleaseStreak] = useState(0); // thả cá liên tiếp → câu nhanh hơn
   // Kho cá persist trong AppData.fishInv — migrate bucket sessionStorage cũ 1 lần.
   const inv = data.fishInv ?? [];
@@ -246,8 +243,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const biteTimer = useRef<number | null>(null);
-  const strikeTimer = useRef<number | null>(null);
-  const strikeRaf = useRef<number | null>(null);
+  const missTimer = useRef<number | null>(null); // cá cắn mà không bấm → thoát sau 3s
   const lastCastAt = useRef(0);
 
   // Sync release streak từ localStorage (Warehouse cũng ghi vào đây).
@@ -258,26 +254,16 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
     return () => window.removeEventListener(RELEASE_STREAK_EVENT, onChange);
   }, []);
 
-  // Kim giật cần dao động qua lại trong lúc phase === "strike".
+  // Cá cắn → phase "strike": người chơi có ~3s bấm GIẬT CẦN, quá giờ cá thoát.
   useEffect(() => {
     if (phase !== "strike") return;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      // tam giác 0→1→0, chu kỳ ~1.1s
-      const p = ((t - t0) / 1100) % 2;
-      setStrikePos(p <= 1 ? p : 2 - p);
-      strikeRaf.current = requestAnimationFrame(tick);
-    };
-    strikeRaf.current = requestAnimationFrame(tick);
-    strikeTimer.current = window.setTimeout(() => {
-      // hết giờ giật → cá thoát
+    missTimer.current = window.setTimeout(() => {
       pendingFish.current = null;
       setPhase("idle");
       toast("💨 Cá giật mình thoát mất rồi…", { duration: 2500 });
-    }, 1600);
+    }, 3000);
     return () => {
-      if (strikeRaf.current) cancelAnimationFrame(strikeRaf.current);
-      if (strikeTimer.current) window.clearTimeout(strikeTimer.current);
+      if (missTimer.current) window.clearTimeout(missTimer.current);
     };
   }, [phase]);
 
@@ -291,6 +277,7 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
   useEffect(
     () => () => {
       if (biteTimer.current) window.clearTimeout(biteTimer.current);
+      if (missTimer.current) window.clearTimeout(missTimer.current);
     },
     [],
   );
@@ -355,31 +342,18 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
             weatherMutMult: WEATHER_META[day.weather].mutMult,
           },
         );
-        setStrikePos(0.5);
         setPhase("strike");
       },
       biteDelay(Math.random, rodStats.biteMult),
     );
   };
 
-  /** Bấm GIẬT CẦN — chấm điểm theo độ lệch kim so với tâm thanh. */
+  /** Bấm GIẬT CẦN — cá cắn là ăn luôn, không cần canh timing. */
   const doStrike = () => {
     if (phase !== "strike" || !pendingFish.current) return;
     const fish = pendingFish.current;
     pendingFish.current = null;
-    const grade = strikeGrade(Math.abs(strikePos - 0.5) * 2);
-    const result = applyStrike(fish, grade);
-    if (!result) {
-      setPhase("idle");
-      toast.error("💨 Giật trượt — cá thoát mất rồi!", { duration: 2500 });
-      return;
-    }
-    if (grade === "perfect") {
-      toast.success("🎯 CHÍNH XÁC! Cá khổng lồ gấp 1.5× size!", { duration: 2500 });
-    } else if (grade === "good") {
-      toast("👍 Giật tốt — cá bự hơn chút!", { duration: 2000 });
-    }
-    landFish(result);
+    landFish(fish);
   };
 
   const keepCatch = () => {
@@ -709,31 +683,16 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               </span>
             )}
 
-            {/* Strike minigame — giật cần đúng lúc kim vào vùng xanh */}
+            {/* Cá cắn — bấm GIẬT CẦN ở nút dưới để ăn luôn */}
             {phase === "strike" && (
               <div className="absolute inset-x-6 bottom-14 z-10">
-                <div className="rounded-xl border border-amber-300/50 bg-slate-950/75 p-3 shadow-xl backdrop-blur-sm">
-                  <p className="mb-2 animate-pulse text-center text-xs font-extrabold tracking-wide text-amber-300">
+                <div className="rounded-xl border border-amber-300/50 bg-slate-950/75 p-3 text-center shadow-xl backdrop-blur-sm">
+                  <p className="animate-pulse text-sm font-extrabold tracking-wide text-amber-300">
                     🔔 CÁ CẮN! GIẬT CẦN!
                   </p>
-                  <div className="relative h-4 overflow-hidden rounded-full bg-white/15">
-                    {/* good zone: pos 29%–71% */}
-                    <div className="absolute inset-y-0 left-[29%] right-[29%] bg-amber-300/50" />
-                    {/* perfect zone: pos 41%–59% */}
-                    <div className="absolute inset-y-0 left-[41%] right-[41%] bg-emerald-400/70" />
-                    {/* needle */}
-                    <div
-                      className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]"
-                      style={{ left: `${strikePos * 100}%` }}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    className="mt-2 h-9 w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-extrabold text-white shadow-lg shadow-orange-900/40 hover:from-amber-400 hover:to-orange-400 active:scale-95"
-                    onClick={doStrike}
-                  >
-                    ⚡ GIẬT CẦN!
-                  </Button>
+                  <p className="mt-0.5 text-[11px] font-semibold text-sky-200/70">
+                    Bấm nút GIẬT CẦN trước khi cá thoát…
+                  </p>
                 </div>
               </div>
             )}
@@ -795,8 +754,12 @@ export function FishingSpot({ hidden = false }: { hidden?: boolean } = {}) {
               <Button
                 size="lg"
                 className="h-12 flex-1 rounded-2xl text-sm font-bold"
-                onClick={cast}
-                disabled={phase !== "idle" || cooldownLeft > 0 || locked}
+                onClick={phase === "strike" ? doStrike : cast}
+                disabled={
+                  phase === "waiting" ||
+                  phase === "caught" ||
+                  (phase === "idle" && (cooldownLeft > 0 || locked))
+                }
               >
                 <Waves className="mr-2 h-4 w-4" />
                 {phase === "waiting"

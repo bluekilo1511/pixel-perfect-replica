@@ -757,34 +757,6 @@ export function releaseFish(
   };
 }
 
-// ---- Giật cần (strike minigame) ----
-export type StrikeGrade = "perfect" | "good" | "miss";
-
-/** offset 0 = chính giữa thanh, 1 = mép. */
-export function strikeGrade(offset: number): StrikeGrade {
-  const a = Math.min(1, Math.abs(offset));
-  if (a <= 0.18) return "perfect";
-  if (a <= 0.42) return "good";
-  return "miss";
-}
-
-/** Kết quả giật cần: perfect/good buff cá, miss = cá thoát (null). */
-export function applyStrike(fish: CaughtFish, grade: StrikeGrade): CaughtFish | null {
-  if (grade === "miss") return null;
-  const size0 = fish.size ?? 15;
-  if (grade === "good")
-    return {
-      ...fish,
-      coins: Math.round(fish.coins * 1.1),
-      size: Math.round(size0 * 1.15),
-    };
-  return {
-    ...fish,
-    coins: Math.round(fish.coins * 1.3),
-    size: Math.round(size0 * 1.5),
-  };
-}
-
 // ---- Cần câu (rod tiers + phù phép) ----
 /** Chỉ số tổng hợp của cần câu sau khi cộng dồn bậc cần + affix phù phép. */
 export interface RodStats {

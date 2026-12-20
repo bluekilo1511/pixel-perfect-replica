@@ -26,8 +26,6 @@ import {
   ROD_TIERS,
   releaseFish,
   rollCatchVariant,
-  applyStrike,
-  strikeGrade,
   sellCatch,
   sellValue,
   WEATHER_META,
@@ -344,21 +342,4 @@ describe("releaseFish (phóng sinh)", () => {
   });
 });
 
-describe("strike minigame", () => {
-  it("strikeGrade maps offset to perfect/good/miss", () => {
-    expect(strikeGrade(0)).toBe("perfect");
-    expect(strikeGrade(0.1)).toBe("perfect");
-    expect(strikeGrade(0.3)).toBe("good");
-    expect(strikeGrade(0.9)).toBe("miss");
-    expect(strikeGrade(-0.2)).toBe("good");
-  });
 
-  it("applyStrike buffs fish or escapes on miss", () => {
-    const fish = { ...FISH_TABLE[0]!, id: "s1", size: 20 };
-    const perfect = applyStrike(fish, "perfect")!;
-    expect(perfect.coins).toBeGreaterThan(fish.coins);
-    expect(perfect.size!).toBeGreaterThan(fish.size!);
-    const miss = applyStrike(fish, "miss");
-    expect(miss).toBeNull();
-  });
-});
