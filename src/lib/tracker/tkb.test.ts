@@ -248,19 +248,20 @@ describe("one-off reminders", () => {
   });
 });
 describe("exam prep & tonight suggestion", () => {
-  it("adds two exam prep tasks once per day per exam", () => {
+  it("adds one 25-minute exam prep task per press, no per-day cap", () => {
     let d = defaultData();
     d = addExam(d, "Giữa kỳ Toán", "2026-10-25");
     const exam = d.exams[0]!;
     const today = "2026-10-22";
     const r = addExamPrepTasks(d, exam, today);
-    expect(r.added).toBe(2);
+    expect(r.added).toBe(1);
     const tasks = r.data.tasks.filter((t) => t.date === today && t.examId === exam.id);
     expect(tasks.every((t) => t.title.startsWith("Ôn thi:"))).toBe(true);
-    // Pressing again adds another round of sessions — no per-day cap.
+    expect(tasks[0]!.minutes).toBe(25);
+    // Pressing again adds another session — no per-day cap.
     const r2 = addExamPrepTasks(r.data, exam, today);
-    expect(r2.added).toBe(2);
-    expect(r2.data.tasks.filter((t) => t.date === today && t.examId === exam.id).length).toBe(4);
+    expect(r2.added).toBe(1);
+    expect(r2.data.tasks.filter((t) => t.date === today && t.examId === exam.id).length).toBe(2);
   });
 
   it("never adds prep tasks for past exams", () => {

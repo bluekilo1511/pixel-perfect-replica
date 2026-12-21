@@ -260,6 +260,7 @@ export interface Task {
   interruptions?: number; // pauses / tab-escapes during this task's running timer
   midBreaks?: number; // short mid-session breaks already taken (see studySessions.ts)
   emoji?: string; // custom icon (e.g. 🧘) shown instead of the kind emoji
+  reviewPlan?: boolean; // ca ôn xếp từ "Dòng thời gian ôn tập" 7 ngày (xem reviewPlan.ts)
   priority?: PriorityLevel;
   eisenhower?: EisenhowerQuadrant;
   subtasks?: Subtask[];
@@ -828,6 +829,7 @@ export function migrate(raw: unknown): AppData {
         typeof t.repeatMask === "number" && t.repeatMask > 0 && t.repeatMask <= 127
           ? t.repeatMask
           : undefined,
+      reviewPlan: t.reviewPlan === true ? true : undefined,
       midBreaks:
         !isCompleted && typeof t.midBreaks === "number" && t.midBreaks > 0
           ? Math.min(5, Math.floor(t.midBreaks))

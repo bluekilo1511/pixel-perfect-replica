@@ -369,8 +369,10 @@ export function pushDueExtras(
 
 /** Within this many days to the exam, prep starts being suggested. */
 export const EXAM_PREP_WINDOW = 5;
-/** Default review pomodoros per day while preparing for an exam. */
-export const EXAM_PREP_PER_DAY = 2;
+/** Số ca ôn thi thêm mỗi lần bấm — mỗi lần chỉ thêm 1 ca ngắn. */
+export const EXAM_PREP_PER_DAY = 1;
+/** Độ dài một ca ôn thi (phút); không vượt quá pomodoroMinutes đã cài. */
+export const EXAM_PREP_MINUTES = 25;
 
 /**
  * Creates `perDay` "Ôn thi: {name}" pomodoro tasks today for an upcoming exam,
@@ -386,7 +388,10 @@ export function addExamPrepTasks(
   if (daysUntil(exam.date, today) < 0) {
     return { data, added: 0 };
   }
-  const mins = Math.max(5, data.settings.pomodoroMinutes || 25);
+  const mins = Math.min(
+    EXAM_PREP_MINUTES,
+    Math.max(5, data.settings.pomodoroMinutes || EXAM_PREP_MINUTES),
+  );
   const count = Math.min(4, Math.max(1, Math.round(perDay)));
   const subject = resolveBoundSubject(data.subjects, exam.mon, exam.name);
   const newTasks = Array.from({ length: count }, () =>

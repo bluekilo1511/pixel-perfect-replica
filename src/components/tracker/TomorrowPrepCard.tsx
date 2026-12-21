@@ -28,7 +28,7 @@ export function TomorrowPrepCard() {
     .map((s) => ({ slot: s, minutes: minutes[s.id] ?? data.settings.pomodoroMinutes }));
   const pickedExams = exams.filter((e) => !examSkipped[e.id]);
   const slotCount = picks.length;
-  const totalCount = slotCount + pickedExams.length * 2;
+  const totalCount = slotCount + pickedExams.length * EXAM_PREP_PER_DAY;
 
   const selectAll = () => {
     setSkipped({});
@@ -74,11 +74,7 @@ export function TomorrowPrepCard() {
           </p>
         </div>
         <div className="flex shrink-0 gap-2 text-xs">
-          <button
-            type="button"
-            className="text-primary hover:underline"
-            onClick={selectAll}
-          >
+          <button type="button" className="text-primary hover:underline" onClick={selectAll}>
             Chọn hết
           </button>
           <span className="text-muted-foreground">·</span>

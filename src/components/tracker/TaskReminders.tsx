@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { dateStr } from "@/lib/tracker/model";
 import { REMINDER_LEAD_MINUTES, dueReminders, pruneFiredKeys } from "@/lib/tracker/reminders";
 import { loadSession } from "@/lib/tracker/sessionPersist";
+import { isOnBreak } from "@/lib/tracker/breakTimer";
 import { ting } from "@/lib/tracker/effects";
 
 const STORE_KEY = "ttp-reminders-fired";
@@ -30,8 +31,11 @@ const saveFired = (keys: string[]) => {
  * Headless: zero layout shift on the main layout.
  */
 export function TaskReminders() {
-  const { data } = useTracker();
+  const { data, timer } = useTracker();
   const firedRef = useRef<Set<string> | null>(null);
+  // Đồng hồ ca học tick mỗi 250ms — đọc qua ref để không phải dựng lại interval.
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
 
   useEffect(() => {
     const now = new Date();
@@ -80,10 +84,13 @@ export function TaskReminders() {
       const due = dueReminders(data.tasks, curToday, curMin, fired, 15, REMINDER_LEAD_MINUTES);
       if (!due.length) return;
 
-      // Don't interrupt a running Pomodoro / auto-break — deferred reminders
-      // stay unfired and will still pop right after the session ends.
+      // Don't interrupt a running session — deferred reminders stay unfired
+      // and will still pop right after the session/break ends. Covers all
+      // three clocks: pet Pomodoro (sessionPersist), task countdown (store
+      // timer) and the global break clock (auto-break + mid-session break).
       const sess = loadSession();
       if (sess.endAt != null || sess.breakEndAt != null) return;
+      if (timerRef.current || isOnBreak()) return;
 
       for (const r of due) {
         fired.add(r.key);

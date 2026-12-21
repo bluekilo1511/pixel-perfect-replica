@@ -25,6 +25,7 @@ import { requestTimerFullscreen } from "./TimerFullscreen";
 import { DateInputVN } from "./DateInputVN";
 import { MidBreakButton } from "./MidBreakButton";
 import { mergeStudyTasks, mergeSuggestions } from "@/lib/tracker/studySessions";
+import { ReviewTimelineCard } from "./ReviewTimelineCard";
 import { useStickyState } from "@/lib/useStickyState";
 import {
   Coffee,
@@ -683,6 +684,8 @@ function StudyTasks() {
           )}
         </section>
       </div>
+
+      {!focusMode && <ReviewTimelineCard subjects={subjectOptions} />}
     </div>
   );
 }
