@@ -9,6 +9,15 @@
  */
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const { spawn, execFile } = require("node:child_process");
+
+// Auto-update qua GitHub Releases (electron-builder publish config trong
+// package.json). Chỉ chạy trong bản đóng gói — bản dev không có latest.yml.
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require("electron-updater"));
+} catch {
+  /* electron-updater chưa cài — bỏ qua cập nhật tự động */
+}
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -431,8 +440,49 @@ async function createWindow() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Auto-update
+// ---------------------------------------------------------------------------
+
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+function setupAutoUpdate() {
+  if (isDev || !autoUpdater) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("error", (err) => {
+    console.error("[updater]", err?.message || err);
+  });
+  const check = () => {
+    autoUpdater.checkForUpdates().catch((err) => {
+      console.error("[updater] check failed:", err?.message || err);
+    });
+  };
+  // Nhắc cài khi đã tải xong; người dùng bấm Restart để cập nhật ngay.
+  autoUpdater.on("update-downloaded", (info) => {
+    dialog
+      .showMessageBox({
+        type: "info",
+        title: "Đã có bản cập nhật",
+        message: `Task Tracker Pro ${info?.version ?? ""} đã sẵn sàng.`,
+        detail: "Khởi động lại để cài đặt ngay, hoặc bản mới sẽ tự cài khi bạn thoát app.",
+        buttons: ["Khởi động lại ngay", "Để sau"],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response === 0) autoUpdater.quitAndInstall();
+      })
+      .catch(() => {});
+  });
+  // Check ngay khi mở app + định kỳ 6 tiếng.
+  setTimeout(check, 10_000);
+  setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+}
+
 app.whenReady().then(async () => {
   registerIpc();
+  setupAutoUpdate();
   await createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow();

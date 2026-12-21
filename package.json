@@ -1,6 +1,6 @@
 {
   "name": "tanstack_start_ts",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -30,7 +30,23 @@
       "package.json",
       "electron/**",
       ".output/**",
-      "!node_modules/**"
+      "!node_modules/**",
+      "node_modules/electron-updater/**",
+      "node_modules/builder-util-runtime/**",
+      "node_modules/fs-extra/**",
+      "node_modules/graceful-fs/**",
+      "node_modules/jsonfile/**",
+      "node_modules/universalify/**",
+      "node_modules/js-yaml/**",
+      "node_modules/argparse/**",
+      "node_modules/lazy-val/**",
+      "node_modules/lodash.escaperegexp/**",
+      "node_modules/lodash.isequal/**",
+      "node_modules/semver/**",
+      "node_modules/tiny-typed-emitter/**",
+      "node_modules/debug/**",
+      "node_modules/ms/**",
+      "node_modules/sax/**"
     ],
     "win": {
       "target": [
@@ -41,8 +57,19 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
-    }
+      "createDesktopShortcut": true,
+      "artifactName": "TaskTrackerPro-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TaskTrackerPro-Portable-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "bluekilo1511",
+        "repo": "pixel-perfect-replica"
+      }
+    ]
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -88,6 +115,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
+    "electron-updater": "^6.8.11",
     "embla-carousel-react": "^8.6.0",
     "html2canvas-pro": "^2.5.2",
     "input-otp": "^1.4.2",
