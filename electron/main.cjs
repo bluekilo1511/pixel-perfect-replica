@@ -27,7 +27,9 @@ const execFileAsync = promisify(execFile);
 
 const isDev = !app.isPackaged;
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:8080";
-const PROD_PORT = 3100;
+// Port ngẫu nhiên mỗi lần mở: instance cũ bị kill dở có thể còn giữ port 3100
+// với SSR server đã chết file → instance mới phải đổi port mới boot được.
+const PROD_PORT = 3100 + Math.floor(Math.random() * 400);
 
 /** JSON data file on local disk — survives reinstalls of the app UI. */
 function dataFilePath() {
