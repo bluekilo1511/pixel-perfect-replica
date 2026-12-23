@@ -1,6 +1,6 @@
 {
   "name": "tanstack_start_ts",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -26,6 +26,9 @@
     "directories": {
       "output": "release"
     },
+    "asarUnpack": [
+      ".output/**"
+    ],
     "files": [
       "package.json",
       "electron/**",

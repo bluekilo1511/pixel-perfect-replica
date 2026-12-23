@@ -371,6 +371,9 @@ function registerIpc() {
 function startProdServer() {
   return new Promise((resolve, reject) => {
     const candidates = [
+      // asarUnpack đặt .output ra app.asar.unpacked — ESM loader của Nitro cần
+      // node_modules thật trên disk, không resolve được bên trong asar.
+      path.join(process.resourcesPath || "", "app.asar.unpacked", ".output", "server", "index.mjs"),
       path.join(__dirname, "..", ".output", "server", "index.mjs"),
       path.join(process.resourcesPath || "", "app", ".output", "server", "index.mjs"),
     ];
